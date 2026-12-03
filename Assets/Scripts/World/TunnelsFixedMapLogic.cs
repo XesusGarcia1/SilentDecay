@@ -408,11 +408,15 @@ public class TunnelsFixedMapLogic : MonoBehaviour
         if (rend != null)
         {
             rend.enabled = true; // Asegurar que esté encendido al iniciar Setup
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rend.receiveShadows = false;
             if (waterMat != null)
             {
                 Material matInstance = new Material(waterMat);
-                matInstance.SetFloat("_Cull", 0f);
+                matInstance.SetFloat("_Cull", 2f);
                 matInstance.color = new Color(0.06f, 0.18f, 0.22f, 0.65f);
+                if (matInstance.HasProperty("_BaseMap")) matInstance.SetTextureScale("_BaseMap", new Vector2(80f, 80f));
+                if (matInstance.HasProperty("_BumpMap")) matInstance.SetTextureScale("_BumpMap", new Vector2(80f, 80f));
                 rend.material = matInstance;
             }
         }
