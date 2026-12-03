@@ -41,12 +41,55 @@ public class GuieMapItem : MonoBehaviour
     {
         Renderer rend = GetComponent<Renderer>();
         if (rend == null) rend = GetComponentInChildren<Renderer>();
+        if (rend == null) return;
 
-        if (rend != null && rend.material != null)
+        // Cargar material URP real desde Resources para evitar que las builds (Android/PC)
+        // dejen el Quad con el Standard shader rosado de CreatePrimitive
+        Material mat = null;
+        Material baseMat = Resources.Load<Material>("Materials/GuideMapPaper");
+        if (baseMat != null && baseMat.shader != null && baseMat.shader.name != "Hidden/InternalErrorShader")
         {
-            rend.material.mainTexture = ProceduralPaperTexture.GetPaperTexture();
-            rend.material.color = new Color(0.92f, 0.82f, 0.65f, 1.0f);
+            mat = new Material(baseMat);
         }
+        else
+        {
+            Shader urpShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                ?? Shader.Find("Universal Render Pipeline/Unlit");
+
+            if (urpShader == null)
+            {
+                // Respaldo: reutilizar un shader URP ya compilado en la escena activa
+                foreach (Renderer sceneRend in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    if (sceneRend == null || sceneRend == rend || sceneRend.sharedMaterial == null) continue;
+                    Shader candidate = sceneRend.sharedMaterial.shader;
+                    if (candidate != null && candidate.name.StartsWith("Universal Render Pipeline/"))
+                    {
+                        urpShader = candidate;
+                        break;
+                    }
+                }
+            }
+
+            mat = urpShader != null ? new Material(urpShader) : rend.material;
+        }
+
+        if (mat != null)
+        {
+            Texture2D paperTex = ProceduralPaperTexture.GetPaperTexture();
+            Color paperTint = new Color(0.92f, 0.82f, 0.65f, 1.0f);
+
+            mat.mainTexture = paperTex;
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", paperTex);
+            mat.color = paperTint;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", paperTint);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.1f);
+
+            rend.material = mat;
+        }
+
+        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     void FindPlayer()

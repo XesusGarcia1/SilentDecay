@@ -47,6 +47,8 @@ public class FlashlightController : MonoBehaviour
     public float drainRate = 0.035f;     // Consumo super optimizado (~45 minutos reales por bateria)
 
     [HideInInspector] public bool isGlitchedByMonster = false;
+    private float monsterGlitchTimer = 0f;
+    private float monsterGlitchInterval = 0f;
     private PlayerSanity playerSanity;   // Referencia a la cordura del jugador
     private float baseIntensity;         // Brillo base de la linterna
     private Light fillLight;             // Foco secundario (Point Light) para rellenar de luz las paredes cercanas al jugador
@@ -210,14 +212,18 @@ public class FlashlightController : MonoBehaviour
         {
             if (isGlitchedByMonster)
             {
-                // Parpadeo caótico e intenso por interferencia electromagnética del monstruo
-                bool flickerOff = Random.value < 0.70f;
-                flashlightLight.intensity = flickerOff ? Random.Range(0.0f, baseIntensity * 0.10f) : Random.Range(baseIntensity * 0.5f, baseIntensity * 1.4f);
-                flashlightLight.enabled = !flickerOff || Random.value > 0.40f;
-                if (fillLight != null)
+                // Parpadeo electromagnético escalonado modulando intensidad (evita tirones de sombras URP por cuadro)
+                monsterGlitchTimer += Time.deltaTime;
+                if (monsterGlitchTimer >= monsterGlitchInterval)
                 {
-                    fillLight.enabled = flashlightLight.enabled;
-                    fillLight.intensity = flickerOff ? 0.05f : 1.8f;
+                    monsterGlitchTimer = 0f;
+                    monsterGlitchInterval = Random.Range(0.05f, 0.13f);
+                    bool flickerOff = Random.value < 0.65f;
+                    flashlightLight.intensity = flickerOff ? 0f : Random.Range(baseIntensity * 0.55f, baseIntensity * 1.35f);
+                    if (fillLight != null)
+                    {
+                        fillLight.intensity = flickerOff ? 0f : 1.8f;
+                    }
                 }
             }
             else if (playerSanity != null && playerSanity.sanity <= 45f)
