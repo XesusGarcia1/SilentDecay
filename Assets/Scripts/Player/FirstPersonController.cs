@@ -84,6 +84,11 @@ namespace StarterAssets
         private float _currentStamina;
         private bool _isExhausted = false;
 
+        public float CurrentStamina => _currentStamina;
+        public float StaminaRatio => maxStamina > 0f ? Mathf.Clamp01(_currentStamina / maxStamina) : 1f;
+        public bool IsExhausted => _isExhausted;
+        public bool IsActivelySprinting => _input != null && _input.sprint && _input.move != Vector2.zero && !_isExhausted;
+
         private AudioSource _breathAudioSource;
         private AudioClip _breathMaleClip;
         private AudioClip _breathFemaleClip;
@@ -682,10 +687,66 @@ namespace StarterAssets
     public class FirstPersonStaminaHelper : MonoBehaviour
     {
         private FirstPersonController fpc;
+        private PlayerHealth playerHealth;
+        private ModularHospital.ModularHospitalGenerator hospitalGen;
+        private TutorialMapLogic tutorialLogic;
+        private bool sceneRefsCached = false;
+
+        private Texture2D sprintIconTex;
+        private bool texturesLoaded = false;
 
         void Start()
         {
             fpc = GetComponent<FirstPersonController>();
+            CacheSceneRefs();
+        }
+
+        private void CacheSceneRefs()
+        {
+            if (sceneRefsCached) return;
+            playerHealth = GetComponent<PlayerHealth>();
+            if (playerHealth == null) playerHealth = GetComponentInParent<PlayerHealth>();
+            if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
+            hospitalGen = FindFirstObjectByType<ModularHospital.ModularHospitalGenerator>();
+            tutorialLogic = FindFirstObjectByType<TutorialMapLogic>();
+            sceneRefsCached = true;
+        }
+
+        private void LoadHUDTextures()
+        {
+            if (texturesLoaded) return;
+            texturesLoaded = true;
+
+            sprintIconTex = Resources.Load<Texture2D>("UI/HUD_Sprint_Icon");
+
+#if UNITY_EDITOR
+            if (sprintIconTex == null)
+            {
+                sprintIconTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/UI/HUD_Sprint_Icon.png");
+            }
+#endif
+        }
+
+        private bool ShouldSuppressPCStaminaHUD()
+        {
+            if (Application.isMobilePlatform) return true;
+            if (fpc == null || Time.timeScale == 0f) return true;
+
+            string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (sceneName == "MainMenu" || sceneName == "LoadingScene") return true;
+
+            if (PauseMenuManager.Instance != null && PauseMenuManager.Instance.IsGamePaused) return true;
+            if (NotepadUIManager.IsOpen || NotepadUIManager.isReadingFullscreen || GuideMapUI.isOpen || ElevatorController.isNotepadOpen) return true;
+            if (GameEndingManager.isEndingTriggered) return true;
+            if (TunnelsFixedMapLogic.Instance != null && TunnelsFixedMapLogic.Instance.IsVictoryActive) return true;
+            if (TunnelsGenerator.Instance != null && TunnelsGenerator.Instance.IsVictoryActive) return true;
+
+            if (!sceneRefsCached) CacheSceneRefs();
+            if (playerHealth != null && playerHealth.IsDead) return true;
+            if (hospitalGen != null && hospitalGen.isMenuMode) return true;
+            if (tutorialLogic != null && tutorialLogic.isVictoryActive) return true;
+
+            return false;
         }
 
         void Update()
@@ -703,6 +764,70 @@ namespace StarterAssets
                     fpc.RegenerateStamina(Time.deltaTime);
                 }
             }
+        }
+
+        void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (ShouldSuppressPCStaminaHUD()) return;
+
+            LoadHUDTextures();
+
+            float hudScale = PlayerPrefs.GetFloat("HUDScale", 1.25f);
+            float marginRight = 25f;
+            float baseSize = 48f;
+            float centerY = Screen.height * 0.5f;
+
+            Matrix4x4 oldMat = GUI.matrix;
+            if (hudScale != 1.0f)
+            {
+                Vector2 pivot = new Vector2(Screen.width - marginRight, centerY);
+                GUIUtility.ScaleAroundPivot(new Vector2(hudScale, hudScale), pivot);
+            }
+
+            Rect boltRect = new Rect(Screen.width - marginRight - baseSize, centerY - baseSize * 0.5f, baseSize, baseSize);
+            Color prevColor = GUI.color;
+
+            float ratio = fpc.StaminaRatio;
+            Texture2D boltTex = sprintIconTex != null ? sprintIconTex : Texture2D.whiteTexture;
+
+            // 1. Sombra sutil detrás del rayo para destacar sobre cualquier fondo
+            Rect shadowRect = new Rect(boltRect.x + 2f, boltRect.y + 2f, boltRect.width, boltRect.height);
+            GUI.color = new Color(0f, 0f, 0f, 0.70f);
+            GUI.DrawTexture(shadowRect, boltTex, ScaleMode.StretchToFill, true);
+
+            // 2. Silueta oscura del rayo vacío (muestra la energía gastada)
+            GUI.color = new Color(0.16f, 0.16f, 0.16f, 0.55f);
+            GUI.DrawTexture(boltRect, boltTex, ScaleMode.StretchToFill, true);
+
+            // 3. Relleno vertical de energía dentro del propio rayo (baja desde la punta al agotarse)
+            if (ratio > 0.01f)
+            {
+                Color fillColor;
+                if (fpc.IsExhausted || ratio <= 0.25f)
+                {
+                    float pulse = fpc.IsExhausted ? (0.72f + Mathf.PingPong(Time.unscaledTime * 2.8f, 0.22f)) : 0.88f;
+                    fillColor = new Color(0.90f, 0.18f, 0.18f, pulse);
+                }
+                else if (fpc.IsActivelySprinting)
+                {
+                    fillColor = new Color(1.0f, 0.90f, 0.45f, 0.92f);
+                }
+                else
+                {
+                    fillColor = new Color(0.86f, 0.90f, 0.94f, 0.82f);
+                }
+
+                float fillH = boltRect.height * ratio;
+                Rect fillRect = new Rect(boltRect.x, boltRect.y + (boltRect.height - fillH), boltRect.width, fillH);
+                Rect uvRect = new Rect(0f, 0f, 1f, ratio);
+
+                GUI.color = fillColor;
+                GUI.DrawTextureWithTexCoords(fillRect, boltTex, uvRect, true);
+            }
+
+            GUI.color = prevColor;
+            GUI.matrix = oldMat;
         }
     }
 }
