@@ -22,6 +22,10 @@ public class TunnelLightFlicker : MonoBehaviour
 
     private bool lastForcedOff = false;
     private bool lastPanicFlicker = false;
+    private float panicFlickerTimer = 0f;
+    private float panicNextInterval = 0f;
+    private bool? cachedLightOnState = null;
+    private bool? cachedOutageState = null;
     private Light emergencyRedLight;
 
     void Start()
@@ -34,6 +38,8 @@ public class TunnelLightFlicker : MonoBehaviour
         {
             maxIntensity = targetLight.intensity;
             maxColor = targetLight.color;
+            // Desactivar sombras en focos de techo: evita desbordar el shadow atlas de URP (rayas negras al parpadear)
+            targetLight.shadows = LightShadows.None;
         }
 
         // Crear la luz roja de emergencia secundaria en la lámpara para el apagón global
@@ -126,19 +132,27 @@ public class TunnelLightFlicker : MonoBehaviour
         }
     }
 
-    private void SetLightState(bool on)
+    private void SetLightState(bool on, bool keepEnabledDuringPanic = false)
     {
         bool isOutage = TunnelsPowerOutageManager.isGlobalPowerOutage;
-        if (isForcedOff || isOutage) on = false;
+        if (isForcedOff || isOutage)
+        {
+            on = false;
+            keepEnabledDuringPanic = false;
+        }
 
         if (targetLight != null)
         {
-            targetLight.enabled = on;
+            // En parpadeo de pánico mantenemos enabled = true y modulamos intensidad a 0 para no rehacer índices de luces URP cada frame
+            targetLight.enabled = on || keepEnabledDuringPanic;
             targetLight.intensity = on ? maxIntensity : 0f;
         }
 
-        if (bulbMaterial != null)
+        if (bulbMaterial != null && (cachedLightOnState != on || cachedOutageState != isOutage))
         {
+            cachedLightOnState = on;
+            cachedOutageState = isOutage;
+
             if (isOutage)
             {
                 // En apagón global, el foco físico brilla en ROJO DE EMERGENCIA
@@ -191,12 +205,22 @@ public class TunnelLightFlicker : MonoBehaviour
         }
         else if (isPanicFlickering)
         {
+            if (!lastPanicFlicker)
+            {
+                panicFlickerTimer = panicNextInterval; // Reaccionar de inmediato al entrar en pánico
+            }
             lastForcedOff = false;
             lastPanicFlicker = true;
 
-            // Parpadeo caótico constante e intenso en cada cuadro
-            bool lightOn = Random.value > 0.55f;
-            SetLightState(lightOn);
+            // Parpadeo eléctrico escalonado (evita saturar URP alternando luces por frame)
+            panicFlickerTimer += Time.deltaTime;
+            if (panicFlickerTimer >= panicNextInterval)
+            {
+                panicFlickerTimer = 0f;
+                panicNextInterval = Random.Range(0.06f, 0.16f);
+                bool lightOn = Random.value > 0.45f;
+                SetLightState(lightOn, true);
+            }
 
             if (audioSource != null && flickerSound != null && !audioSource.isPlaying)
             {
