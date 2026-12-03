@@ -22,6 +22,10 @@ public class TunnelsFixedMapLogic : MonoBehaviour
     public float drainageDuration = 45.0f;
     public float mapScale = 1.0f;
 
+    [Header("Velocidad del Jugador en Túneles")]
+    public float playerMoveSpeed = 12.5f;
+    public float playerSprintSpeed = 19.0f;
+
     [Header("Referencias de Entidades")]
     public Transform pointStartRespawn;
     public GameObject waterPlaneObj;
@@ -152,6 +156,16 @@ public class TunnelsFixedMapLogic : MonoBehaviour
         {
             GameManager.Instance.InicializarVidasParaMapa(3);
             GameManager.Instance.RegistrarSpawnJugador(spawnPos, spawnRot);
+        }
+
+        var controllers = FindObjectsByType<StarterAssets.FirstPersonController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var fpc in controllers)
+        {
+            if (fpc != null)
+            {
+                fpc.MoveSpeed = playerMoveSpeed;
+                fpc.SprintSpeed = playerSprintSpeed;
+            }
         }
     }
 

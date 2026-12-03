@@ -43,6 +43,13 @@ public partial class TunnelsGenerator : MonoBehaviour
     [Tooltip("Escala del mapa (por defecto 1.0)")]
     public float mapScale = 1.0f;
 
+    [Header("Velocidad del Jugador en Túneles")]
+    [Tooltip("Velocidad al caminar en Túneles (compensa la escala ampliada del mapa)")]
+    public float playerMoveSpeed = 12.5f;
+
+    [Tooltip("Velocidad al correr en Túneles (compensa la escala ampliada del mapa)")]
+    public float playerSprintSpeed = 19.0f;
+
     [Header("Referencias Opcionales")]
     [Tooltip("Punto de spawn inicial del jugador")]
     public Transform pointStartRespawn;
@@ -188,6 +195,21 @@ public partial class TunnelsGenerator : MonoBehaviour
         {
             GameManager.Instance.InicializarVidasParaMapa(3);
             GameManager.Instance.RegistrarSpawnJugador(spawnPos, spawnRot);
+        }
+
+        ApplyTunnelsPlayerSpeed();
+    }
+
+    private void ApplyTunnelsPlayerSpeed()
+    {
+        var controllers = FindObjectsByType<StarterAssets.FirstPersonController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var fpc in controllers)
+        {
+            if (fpc != null)
+            {
+                fpc.MoveSpeed = playerMoveSpeed;
+                fpc.SprintSpeed = playerSprintSpeed;
+            }
         }
     }
 
