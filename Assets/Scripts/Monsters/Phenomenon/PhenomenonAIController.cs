@@ -514,27 +514,32 @@ public class PhenomenonAIController : MonoBehaviour
         float distToMonster = (player != null) ? Vector3.Distance(transform.position, player.position) : 999f;
 
         // Teletransportes agresivos (Slenderman) SOLO activos durante la fase de pánico (cacería/apagón)
+        bool hatchReady = IsEscapeHatchReady();
         if (isPanicEventActive && currentState == PhenomenonState.Chase)
         {
             chaseWarpTimer += Time.deltaTime;
             bool playerCanSeeMonster = CheckIfPlayerIsLookingAtMonster() && distToMonster <= 30f;
 
+            float lookAwayCooldown = hatchReady ? 4.0f : 7.0f;
+            float targetWarpDist = hatchReady ? 8.5f : 12.0f;
+            float minNextInterval = hatchReady ? 5.0f : 9.0f;
+            float maxNextInterval = hatchReady ? 7.5f : 14.0f;
+
             // 1. Warp inmediato Slenderman: El jugador estaba mirando y apartó la mirada.
-            // Cooldown de 7.0s para evitar spam, y a distancia de 12.0m para dar aire.
-            if (wasPlayerLookingLastFrame && !playerCanSeeMonster && chaseWarpTimer >= 7.0f)
+            if (wasPlayerLookingLastFrame && !playerCanSeeMonster && chaseWarpTimer >= lookAwayCooldown)
             {
                 chaseWarpTimer = 0f;
-                nextChaseWarpInterval = Random.Range(9.0f, 14.0f);
-                ForceWarpNearPlayer(12.0f); 
-                Debug.Log("[PhenomenonAIController] 👁️ ¡Jugador apartó la mirada! Warp instantáneo al frente (12m).");
+                nextChaseWarpInterval = Random.Range(minNextInterval, maxNextInterval);
+                ForceWarpNearPlayer(targetWarpDist);
+                Debug.Log($"[PhenomenonAIController] 👁️ ¡Jugador apartó la mirada! Warp instantáneo al frente ({targetWarpDist:F1}m).");
             }
             // 2. Warp periódico si el jugador sigue sin mirar al monstruo
             else if (!playerCanSeeMonster && chaseWarpTimer >= nextChaseWarpInterval)
             {
                 chaseWarpTimer = 0f;
-                nextChaseWarpInterval = Random.Range(9.0f, 14.0f);
-                ForceWarpNearPlayer(12.0f);
-                Debug.Log("[PhenomenonAIController] 👁️ Warp periódico en Chase (12m).");
+                nextChaseWarpInterval = Random.Range(minNextInterval, maxNextInterval);
+                ForceWarpNearPlayer(targetWarpDist);
+                Debug.Log($"[PhenomenonAIController] 👁️ Warp periódico en Chase ({targetWarpDist:F1}m).");
             }
         }
         else
@@ -646,8 +651,9 @@ public class PhenomenonAIController : MonoBehaviour
         {
             if (playerHealth != null)
             {
-                // Pierde vida por segundo según dificultad
-                playerHealth.TakeDamage(activeLookDamageRate * Time.deltaTime);
+                // Pierde vida por segundo según dificultad (aumenta cuando la escotilla ya está lista)
+                float lookDamageMultiplier = IsEscapeHatchReady() ? 1.6f : 1.0f;
+                playerHealth.TakeDamage(activeLookDamageRate * lookDamageMultiplier * Time.deltaTime);
             }
         }
  
@@ -692,9 +698,10 @@ public class PhenomenonAIController : MonoBehaviour
         if (player != null)
         {
             float dist = Vector3.Distance(transform.position, player.position);
-            // Durante el apagón, el monstruo se mantendrá siempre cerca del jugador (Warp si se aleja más de 30m por 4 segundos)
-            float maxAllowedDist = TunnelsPowerOutageManager.isGlobalPowerOutage ? 30f : 90f;
-            float maxFarTime = TunnelsPowerOutageManager.isGlobalPowerOutage ? 4.0f : 25f;
+            // Durante el apagón o con la escotilla lista, el monstruo se mantiene cerca del jugador
+            bool urgentChaseMode = TunnelsPowerOutageManager.isGlobalPowerOutage || IsEscapeHatchReady();
+            float maxAllowedDist = urgentChaseMode ? 30f : 90f;
+            float maxFarTime = urgentChaseMode ? 3.5f : 25f;
 
             if (dist > maxAllowedDist)
             {
@@ -980,7 +987,7 @@ public class PhenomenonAIController : MonoBehaviour
 
                 // 3. Ataque por cercanía prioritaria
                 float activeAttackRange = attackRange;
-                if (TunnelsPowerOutageManager.isGlobalPowerOutage)
+                if (TunnelsPowerOutageManager.isGlobalPowerOutage || IsEscapeHatchReady())
                 {
                     activeAttackRange = attackRange * 1.5f;
                 }
@@ -1361,17 +1368,20 @@ public class PhenomenonAIController : MonoBehaviour
                 fpc.enabled = true;
             }
 
+            bool hatchReady = IsEscapeHatchReady();
             if (!isFlashlightOn && !isPlayerInLitArea)
             {
-                // Daño en la oscuridad
-                playerHealth.TakeDamage(darknessInstantKillDamage);
-                Debug.Log($"El Fenómeno ha atacado al jugador en la oscuridad. Daño: {darknessInstantKillDamage}");
+                // Daño en la oscuridad (mucho más letal si la escotilla ya está lista)
+                float darknessDmg = hatchReady ? Mathf.Max(darknessInstantKillDamage * 1.7f, 85f) : darknessInstantKillDamage;
+                playerHealth.TakeDamage(darknessDmg);
+                Debug.Log($"El Fenómeno ha atacado al jugador en la oscuridad. Daño: {darknessDmg}");
             }
             else
             {
-                // Daño si el jugador lo repele con luz
-                playerHealth.TakeDamage(grabAttackDamage);
-                Debug.Log($"El Fenómeno ha herido al jugador en la luz. Daño: {grabAttackDamage}");
+                // Daño si el jugador lo repele con luz (mayor castigo con escotilla lista)
+                float litGrabDmg = hatchReady ? grabAttackDamage * 1.4f : grabAttackDamage;
+                playerHealth.TakeDamage(litGrabDmg);
+                Debug.Log($"El Fenómeno ha herido al jugador en la luz. Daño: {litGrabDmg}");
  
                 // Retroceso: Empujar al jugador un poco hacia atrás (solo si el CC está activo, es decir el jugador está vivo)
                 CharacterController cc = player.GetComponent<CharacterController>();
@@ -1800,15 +1810,39 @@ public class PhenomenonAIController : MonoBehaviour
         return closestLight;
     }
 
+    private const float HatchExclusionRadius = 22.0f;
+
+    private bool IsEscapeHatchReady()
+    {
+        return (TunnelsGenerator.escapeState == TunnelsGenerator.EscapeState.Ready)
+            || (TunnelsFixedMapLogic.escapeState == TunnelsFixedMapLogic.EscapeState.Ready);
+    }
+
+    private bool IsPositionNearEscapeHatch(Vector3 pos, float radius = HatchExclusionRadius)
+    {
+        if (TunnelsGenerator.worldExitPointPos != Vector3.zero
+            && Vector3.Distance(pos, TunnelsGenerator.worldExitPointPos) < radius)
+        {
+            return true;
+        }
+        if (TunnelsFixedMapLogic.worldExitPointPos != Vector3.zero
+            && Vector3.Distance(pos, TunnelsFixedMapLogic.worldExitPointPos) < radius)
+        {
+            return true;
+        }
+        return false;
+    }
+
     private void TryTeleportNearPlayer()
     {
         if (player == null || agent == null || !agent.isOnNavMesh) return;
 
-        // Buscar celdas de patrulla cerca del jugador (distancia normal o reducida si hay apagón)
+        // Buscar celdas de patrulla cerca del jugador (distancia normal o reducida si hay apagón / escotilla lista)
         System.Collections.Generic.List<Vector3> candidates = new System.Collections.Generic.List<Vector3>();
-        
-        float minDist = TunnelsPowerOutageManager.isGlobalPowerOutage ? 10f : 13f;
-        float maxDist = TunnelsPowerOutageManager.isGlobalPowerOutage ? 16f : 25f;
+
+        bool urgentChase = TunnelsPowerOutageManager.isGlobalPowerOutage || IsEscapeHatchReady();
+        float minDist = urgentChase ? 9f : 13f;
+        float maxDist = urgentChase ? 15f : 25f;
 
         // Override de seguridad si el jugador está en la luz
         bool inLight = IsPlayerInLight();
@@ -1818,12 +1852,11 @@ public class PhenomenonAIController : MonoBehaviour
             maxDist = 35f;
         }
 
-        // Override de seguridad si el jugador está en la zona de la escotilla de escape
-        bool isNearHatch = (TunnelsGenerator.escapeState == TunnelsGenerator.EscapeState.Ready) 
-            || (Vector3.Distance(player.position, TunnelsGenerator.worldExitPointPos) < 25f);
+        // Override de seguridad si el jugador está físicamente cerca de la escotilla de escape
+        bool isNearHatch = IsPositionNearEscapeHatch(player.position, 25f);
         if (isNearHatch)
         {
-            minDist = Mathf.Max(minDist, 18f); // Forzar lejanía para no aparecer encima del jugador en la escotilla
+            minDist = Mathf.Max(minDist, 18f); // No aparecer encima del jugador en la escotilla
             maxDist = Mathf.Max(maxDist, 32f);
         }
 
@@ -1831,13 +1864,9 @@ public class PhenomenonAIController : MonoBehaviour
         {
             if (p == null) continue;
             float distToPlayer = Vector3.Distance(player.position, p.position);
-            
-            // Si está en la escotilla, asegurarse de que el spawn no esté cerca de la trampilla física tampoco
-            if (isNearHatch)
-            {
-                float distToHatch = Vector3.Distance(TunnelsGenerator.worldExitPointPos, p.position);
-                if (distToHatch < 15f) continue; // Descartar celdas adyacentes a la escotilla
-            }
+
+            // Nunca aparecer cerca de la trampilla física de escape
+            if (IsPositionNearEscapeHatch(p.position)) continue;
 
             if (distToPlayer >= minDist && distToPlayer <= maxDist)
             {
@@ -1877,11 +1906,7 @@ public class PhenomenonAIController : MonoBehaviour
                 if (p == null) continue;
                 float distToPlayer = Vector3.Distance(player.position, p.position);
 
-                if (isNearHatch)
-                {
-                    float distToHatch = Vector3.Distance(TunnelsGenerator.worldExitPointPos, p.position);
-                    if (distToHatch < 15f) continue;
-                }
+                if (IsPositionNearEscapeHatch(p.position)) continue;
 
                 if (distToPlayer >= minDist && distToPlayer <= fallbackMaxDist)
                 {
@@ -1923,7 +1948,7 @@ public class PhenomenonAIController : MonoBehaviour
                 lastKnownPlayerPosition = player.position;
                 chaseLostTimer = 0f;
                 
-                if (TunnelsPowerOutageManager.isGlobalPowerOutage)
+                if (TunnelsPowerOutageManager.isGlobalPowerOutage || IsEscapeHatchReady())
                 {
                     ChangeState(PhenomenonState.Chase);
                 }
@@ -2014,14 +2039,15 @@ public class PhenomenonAIController : MonoBehaviour
         Destroy(scareSoundObj);
 
         // 5. Determinar probabilidad de Teletransportación Real del Fenómeno
-        // - No teletransportar si el jugador ya está cerca de la escotilla de escape para no romper el juego
-        bool isNearHatch = (TunnelsGenerator.escapeState == TunnelsGenerator.EscapeState.Ready) 
-            || (Vector3.Distance(player.position, TunnelsGenerator.worldExitPointPos) < 25f);
-            
+        // - No teletransportar si el jugador ya está físicamente cerca de la escotilla de escape
+        bool isNearHatch = IsPositionNearEscapeHatch(player.position, 25f);
+        bool hatchReady = IsEscapeHatchReady();
+
         if (!isNearHatch)
         {
-            // Probabilidad de aparecer realmente según la dificultad
-            if (Random.value <= activeWarpChance && agent != null && agent.isOnNavMesh)
+            // Probabilidad de aparecer realmente según la dificultad (sube cuando la escotilla está lista)
+            float warpChance = hatchReady ? Mathf.Max(activeWarpChance, 0.7f) : activeWarpChance;
+            if (Random.value <= warpChance && agent != null && agent.isOnNavMesh)
             {
                 // Teletransportarse detrás/cerca del jugador con distancia dependiente de la dificultad
                 float minDist = 10f;
@@ -2043,6 +2069,12 @@ public class PhenomenonAIController : MonoBehaviour
                     maxDist = 16f;
                 }
 
+                if (hatchReady)
+                {
+                    minDist = Mathf.Min(minDist, 6f);
+                    maxDist = Mathf.Min(maxDist, 10f);
+                }
+
                 Vector3 warpTarget = player.position + player.forward * Random.Range(minDist, maxDist);
                 NavMeshHit warpHit;
                 if (NavMesh.SamplePosition(warpTarget, out warpHit, 6f, NavMesh.AllAreas))
@@ -2054,7 +2086,7 @@ public class PhenomenonAIController : MonoBehaviour
                     warpTarget = finalTarget;
                 }
 
-                if (agent.Warp(warpTarget))
+                if (!IsPositionNearEscapeHatch(warpTarget) && agent.Warp(warpTarget))
                 {
                     ResetVisualChildTransform();
                     ResetAgentPath();
@@ -2164,6 +2196,7 @@ public class PhenomenonAIController : MonoBehaviour
         foreach (var p in patrolPoints)
         {
             if (p == null) continue;
+            if (IsPositionNearEscapeHatch(p.position)) continue;
             float distToPlayer = Vector3.Distance(player.position, p.position);
             
             if (distToPlayer >= minDist && distToPlayer <= maxDist)
@@ -2235,6 +2268,7 @@ public class PhenomenonAIController : MonoBehaviour
             foreach (var p in patrolPoints)
             {
                 if (p == null) continue;
+                if (IsPositionNearEscapeHatch(p.position)) continue;
                 float dToPlayer = Vector3.Distance(player.position, p.position);
 
                 // El punto debe estar más cerca del jugador que el monstruo actual
@@ -2275,7 +2309,7 @@ public class PhenomenonAIController : MonoBehaviour
                     targetPos = hit.position;
                 }
 
-                if (agent.Warp(targetPos))
+                if (!IsPositionNearEscapeHatch(targetPos) && agent.Warp(targetPos))
                 {
                     ResetVisualChildTransform();
                     PlayShadowWarpEvent();
@@ -2574,8 +2608,12 @@ public class PhenomenonAIController : MonoBehaviour
 
     private void UpdatePanicEventSystem()
     {
-        // Forzar cacería infinita si la bomba de drenaje en el mapa de túneles está activa o si hay un apagón global
-        bool isForcedHunt = (TunnelsGenerator.escapeState == TunnelsGenerator.EscapeState.Draining) || TunnelsPowerOutageManager.isGlobalPowerOutage;
+        // Forzar cacería infinita si la bomba de drenaje está activa, la escotilla ya está lista o hay apagón global
+        bool hatchReady = IsEscapeHatchReady();
+        bool isForcedHunt = (TunnelsGenerator.escapeState == TunnelsGenerator.EscapeState.Draining)
+            || (TunnelsFixedMapLogic.escapeState == TunnelsFixedMapLogic.EscapeState.Draining)
+            || hatchReady
+            || TunnelsPowerOutageManager.isGlobalPowerOutage;
 
         if (isForcedHunt)
         {
@@ -2653,9 +2691,10 @@ public class PhenomenonAIController : MonoBehaviour
                     agent.speed = chaseSpeed;
                 }
 
-                // 2. Teletransportes balanceados cada 12.0 segundos si no lo vemos directamente durante la cacería
+                // 2. Teletransportes balanceados cada 12.0s (o cada 6.5s cuando la escotilla ya está abierta)
+                float panicWarpThreshold = hatchReady ? 6.5f : 12.0f;
                 panicWarpTimer += Time.deltaTime;
-                if (panicWarpTimer >= 12.0f)
+                if (panicWarpTimer >= panicWarpThreshold)
                 {
                     panicWarpTimer = 0f;
                     if (!isCurrentlyVisible)
@@ -2671,27 +2710,24 @@ public class PhenomenonAIController : MonoBehaviour
     {
         if (player == null || agent == null || !agent.isOnNavMesh) return;
 
+        bool hatchReady = IsEscapeHatchReady();
         float distToPlayer = Vector3.Distance(transform.position, player.position);
-        float minDistanceToWarp = isHunting ? 12f : 20f; // Teletransportar si está a más de 12m durante cacería
+        float minDistanceToWarp = (isHunting && hatchReady) ? 8.5f : (isHunting ? 12f : 20f);
         
         if (distToPlayer > minDistanceToWarp)
         {
             System.Collections.Generic.List<Vector3> candidates = new System.Collections.Generic.List<Vector3>();
             System.Collections.Generic.List<Vector3> backupCandidates = new System.Collections.Generic.List<Vector3>();
             
-            float minRange = isHunting ? 10f : 15f;
-            float maxRange = isHunting ? 16f : 25f;
+            float minRange = (isHunting && hatchReady) ? 7.0f : (isHunting ? 10f : 15f);
+            float maxRange = (isHunting && hatchReady) ? 13.5f : (isHunting ? 16f : 25f);
 
             foreach (var p in patrolPoints)
             {
                 if (p == null) continue;
 
-                // Evitar aparecer cerca de la escotilla de escape
-                if (TunnelsFixedMapLogic.worldExitPointPos != Vector3.zero && Vector3.Distance(p.position, TunnelsFixedMapLogic.worldExitPointPos) < 18f)
-                {
-                    continue;
-                }
-                if (TunnelsGenerator.worldExitPointPos != Vector3.zero && Vector3.Distance(p.position, TunnelsGenerator.worldExitPointPos) < 18f)
+                // Nunca aparecer cerca de la escotilla de escape
+                if (IsPositionNearEscapeHatch(p.position))
                 {
                     continue;
                 }
@@ -2738,7 +2774,7 @@ public class PhenomenonAIController : MonoBehaviour
                     targetPos = hit.position;
                 }
 
-                if (agent.Warp(targetPos))
+                if (!IsPositionNearEscapeHatch(targetPos) && agent.Warp(targetPos))
                 {
                     ResetVisualChildTransform();
                     ResetAgentPath();
@@ -2790,11 +2826,7 @@ public class PhenomenonAIController : MonoBehaviour
         if (player == null) return false;
 
         // Evitar aparecer cerca de la escotilla de escape
-        if (TunnelsFixedMapLogic.worldExitPointPos != Vector3.zero && Vector3.Distance(testPos, TunnelsFixedMapLogic.worldExitPointPos) < 18f)
-        {
-            return false;
-        }
-        if (TunnelsGenerator.worldExitPointPos != Vector3.zero && Vector3.Distance(testPos, TunnelsGenerator.worldExitPointPos) < 18f)
+        if (IsPositionNearEscapeHatch(testPos))
         {
             return false;
         }
@@ -2804,7 +2836,7 @@ public class PhenomenonAIController : MonoBehaviour
         NavMeshHit hit;
         if (NavMesh.SamplePosition(testPos, out hit, 3.5f, NavMesh.AllAreas))
         {
-            if (SafeZoneTrigger.IsPositionInSafeZone(hit.position)) return false;
+            if (IsPositionNearEscapeHatch(hit.position) || SafeZoneTrigger.IsPositionInSafeZone(hit.position)) return false;
 
             NavMeshPath path = new NavMeshPath();
             if (NavMesh.CalculatePath(hit.position, player.position, NavMesh.AllAreas, path))
@@ -2825,7 +2857,7 @@ public class PhenomenonAIController : MonoBehaviour
 
         Vector3 target = player.position + player.forward * 6.0f;
         NavMeshHit hit;
-        if (NavMesh.SamplePosition(target, out hit, 6.0f, NavMesh.AllAreas))
+        if (NavMesh.SamplePosition(target, out hit, 6.0f, NavMesh.AllAreas) && !IsPositionNearEscapeHatch(hit.position))
         {
             if (agent.isOnNavMesh)
             {
@@ -2843,7 +2875,7 @@ public class PhenomenonAIController : MonoBehaviour
             SetAgentDestination(player.position);
             Debug.Log("[PhenomenonAIController] 🚑 Monstruo rescatado al pasillo AL FRENTE del jugador.");
         }
-        else
+        else if (!IsPositionNearEscapeHatch(player.position))
         {
             ForceWarpNearPlayer(8f);
         }
@@ -2983,10 +3015,15 @@ public class PhenomenonAIController : MonoBehaviour
         {
             Vector3 fallback = player.position + player.forward * 6.0f;
             NavMeshHit hit;
-            if (NavMesh.SamplePosition(fallback, out hit, 6.0f, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(fallback, out hit, 6.0f, NavMesh.AllAreas) && !IsPositionNearEscapeHatch(hit.position))
             {
                 chosenWarp = hit.position;
             }
+        }
+
+        if (chosenWarp != Vector3.zero && IsPositionNearEscapeHatch(chosenWarp))
+        {
+            chosenWarp = Vector3.zero;
         }
 
         if (chosenWarp != Vector3.zero && agent != null)
@@ -3118,7 +3155,7 @@ public class PhenomenonAIController : MonoBehaviour
                 cachedFPC.fearParalysisMultiplier = Mathf.MoveTowards(cachedFPC.fearParalysisMultiplier, 0.35f, Time.deltaTime * 3.0f);
             }
 
-            // 2. Glitch de linterna y parpadeo de todas las luces del mapa cercanas
+            // 2. Glitch de linterna y parpadeo de luces cercanas (cacheado para evitar escaneos cada frame)
             FlashlightController fl = cachedPlayerFlashlight != null ? cachedPlayerFlashlight : FindObjectOfType<FlashlightController>();
             if (fl == null)
             {
@@ -3130,32 +3167,43 @@ public class PhenomenonAIController : MonoBehaviour
                 fl.isGlitchedByMonster = true;
             }
 
-            // Buscar todas las lámparas y luces cercanas en la escena (incluidas Fluorescent_Light)
-            TunnelLightFlicker[] allFlickerLights = FindObjectsOfType<TunnelLightFlicker>();
-            foreach (var l in allFlickerLights)
+            if (cachedTunnelLights == null || Time.time >= tunnelLightsCacheTimer)
             {
-                if (l != null && Vector3.Distance(l.transform.position, player.position) <= 35f)
+                tunnelLightsCacheTimer = Time.time + 2.0f;
+                Light[] sceneLights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+                foreach (var sceneLight in sceneLights)
                 {
-                    l.isPanicFlickering = true;
+                    if (sceneLight == null || sceneLight.type == LightType.Directional) continue;
+                    if (sceneLight.transform.root == transform.root || (fl != null && sceneLight.transform.root == fl.transform.root)) continue;
+
+                    string lName = sceneLight.gameObject.name;
+                    if (lName == "EmergencyRedBeacon" || lName == "SparkLight" || lName == "Phenomenon_EyeGlow") continue;
+                    if (sceneLight.GetComponentInParent<SubGenerator>() != null) continue;
+
+                    if (Vector3.Distance(sceneLight.transform.position, player.position) <= 35f)
+                    {
+                        GameObject targetObj = sceneLight.gameObject;
+                        if (sceneLight.transform.parent != null && sceneLight.transform.parent.name.ToLower().Contains("light"))
+                        {
+                            targetObj = sceneLight.transform.parent.gameObject;
+                        }
+                        if (targetObj.GetComponent<TunnelLightFlicker>() == null)
+                        {
+                            targetObj.AddComponent<TunnelLightFlicker>();
+                        }
+                    }
                 }
+                cachedTunnelLights = FindObjectsByType<TunnelLightFlicker>(FindObjectsSortMode.None);
             }
 
-            // Asegurar que si hay lámparas tipo Fluorescent_Light o Point Light sin script, se les añada dinámicamente
-            Light[] sceneLights = FindObjectsOfType<Light>();
-            foreach (var sceneLight in sceneLights)
+            if (cachedTunnelLights != null)
             {
-                if (sceneLight == null || sceneLight.transform.root == transform.root || (fl != null && sceneLight.transform.root == fl.transform.root)) continue;
-
-                float dist = Vector3.Distance(sceneLight.transform.position, player.position);
-                if (dist <= 35f)
+                foreach (var l in cachedTunnelLights)
                 {
-                    GameObject parentObj = sceneLight.transform.parent != null ? sceneLight.transform.parent.gameObject : sceneLight.gameObject;
-                    TunnelLightFlicker flickerComp = parentObj.GetComponent<TunnelLightFlicker>();
-                    if (flickerComp == null)
+                    if (l != null && Vector3.Distance(l.transform.position, player.position) <= 35f)
                     {
-                        flickerComp = parentObj.AddComponent<TunnelLightFlicker>();
+                        l.isPanicFlickering = true;
                     }
-                    flickerComp.isPanicFlickering = true;
                 }
             }
 
@@ -3167,13 +3215,17 @@ public class PhenomenonAIController : MonoBehaviour
                 heartbeatAudio.pitch = Mathf.MoveTowards(heartbeatAudio.pitch, 1.6f, Time.deltaTime * 2.0f);
             }
 
-            // 4. Pasos de teletransporte progresivo (Slenderman Creeping Steps) cada 1.8s
+            // 4. Pasos de teletransporte progresivo (Slenderman Creeping Steps)
+            bool hatchReady = IsEscapeHatchReady();
+            float stepInterval = hatchReady ? 1.25f : 1.8f;
+            float stepAdvance = hatchReady ? 3.0f : 2.2f;
+
             paralysisStepTimer += Time.deltaTime;
-            if (paralysisStepTimer >= 1.8f)
+            if (paralysisStepTimer >= stepInterval)
             {
                 paralysisStepTimer = 0f;
 
-                float nextStepDist = Mathf.Max(2.3f, distToMonster - 2.2f);
+                float nextStepDist = Mathf.Max(2.3f, distToMonster - stepAdvance);
                 Vector3 dirToPlayer = (player.position - transform.position).normalized;
                 dirToPlayer.y = 0f;
                 Vector3 stepTargetPos = player.position - dirToPlayer * nextStepDist;
@@ -3182,6 +3234,11 @@ public class PhenomenonAIController : MonoBehaviour
                 NavMeshHit navHit;
                 if (NavMesh.SamplePosition(stepTargetPos, out navHit, 3.5f, NavMesh.AllAreas))
                 {
+                    if (IsPositionNearEscapeHatch(navHit.position))
+                    {
+                        EndParalysisEvent();
+                        return;
+                    }
                     if (agent != null && agent.enabled)
                     {
                         agent.Warp(navHit.position);
@@ -3224,7 +3281,7 @@ public class PhenomenonAIController : MonoBehaviour
         }
 
         // Restablecer todas las luces de los túneles al estado normal
-        TunnelLightFlicker[] allLights = FindObjectsOfType<TunnelLightFlicker>();
+        TunnelLightFlicker[] allLights = cachedTunnelLights != null ? cachedTunnelLights : FindObjectsByType<TunnelLightFlicker>(FindObjectsSortMode.None);
         foreach (var l in allLights)
         {
             if (l != null)

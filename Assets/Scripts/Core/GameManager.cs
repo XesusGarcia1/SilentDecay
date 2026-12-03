@@ -250,6 +250,8 @@ public class GameManager : MonoBehaviour
             QualitySettings.shadowResolution = ShadowResolution.Low;
         }
         Application.targetFrameRate = 60; // Evitar sobrecalentamiento y mantener 60 FPS estables
+#else
+        QualitySettings.vSyncCount = 1; // Evitar tearing y picos de GPU sin límite de FPS en PC/Laptop
 #endif
         
         Debug.Log($"[GameManager] Configuraciones aplicadas: Volumen={Mathf.RoundToInt(savedVol * 100)}%, CalidadIndex={savedQuality}, Sensibilidad={savedSens:F1}");

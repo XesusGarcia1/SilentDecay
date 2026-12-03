@@ -173,14 +173,16 @@ namespace StarterAssets
             // Aplicar sensibilidad de mouse guardada en la configuración
             RotationSpeed = PlayerPrefs.GetFloat("MouseSensitivity", 2.0f);
 
-            // Optimización de Z-Buffer para eliminar Z-Fighting / parpadeo de texturas en los mapas
+            // Optimización de Z-Buffer para reducir Z-Fighting / parpadeo de texturas en los 3 mapas:
+            // subir ligeramente Near Clip y acotar Far Clip multiplica la precisión del depth buffer.
             if (_mainCamera == null) _mainCamera = GameObject.FindGameObjectWithTag("MainCamera");
             if (_mainCamera != null)
             {
                 Camera cam = _mainCamera.GetComponent<Camera>();
                 if (cam != null)
                 {
-                    cam.nearClipPlane = 0.08f;
+                    cam.nearClipPlane = Mathf.Max(cam.nearClipPlane, 0.22f);
+                    cam.farClipPlane = Mathf.Min(cam.farClipPlane, 180f);
                 }
             }
 #if ENABLE_INPUT_SYSTEM

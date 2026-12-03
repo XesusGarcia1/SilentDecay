@@ -38,14 +38,14 @@ public class TunnelLightFlicker : MonoBehaviour
 
         // Crear la luz roja de emergencia secundaria en la lámpara para el apagón global
         GameObject redObj = new GameObject("EmergencyRedBeacon");
-        redObj.transform.SetParent(transform);
-        redObj.transform.localPosition = new Vector3(0f, -0.5f, 0f);
+        redObj.transform.position = transform.position + Vector3.down * 0.5f;
+        redObj.transform.SetParent(transform, true);
         emergencyRedLight = redObj.AddComponent<Light>();
         emergencyRedLight.type = LightType.Point;
         emergencyRedLight.color = new Color(1.0f, 0.08f, 0.04f);
         emergencyRedLight.range = 14f;
         emergencyRedLight.intensity = 1.2f;
-        emergencyRedLight.shadows = LightShadows.Soft;
+        emergencyRedLight.shadows = LightShadows.None;
         emergencyRedLight.enabled = false;
 
         // 2. Obtener el Renderer de la bombilla para el brillo
@@ -53,6 +53,10 @@ public class TunnelLightFlicker : MonoBehaviour
         if (bulbRenderer != null)
         {
             bulbMaterial = bulbRenderer.material;
+            if (bulbMaterial != null)
+            {
+                bulbMaterial.EnableKeyword("_EMISSION");
+            }
             if (bulbMaterial != null && bulbMaterial.HasProperty("_EmissionColor"))
             {
                 originalEmissionColor = bulbMaterial.GetColor("_EmissionColor");
@@ -138,19 +142,16 @@ public class TunnelLightFlicker : MonoBehaviour
             if (isOutage)
             {
                 // En apagón global, el foco físico brilla en ROJO DE EMERGENCIA
-                bulbMaterial.EnableKeyword("_EMISSION");
                 bulbMaterial.SetColor("_EmissionColor", new Color(1.0f, 0.06f, 0.03f) * 2.5f);
                 bulbMaterial.color = new Color(0.9f, 0.1f, 0.1f);
             }
             else if (on)
             {
-                bulbMaterial.EnableKeyword("_EMISSION");
                 bulbMaterial.SetColor("_EmissionColor", originalEmissionColor);
                 bulbMaterial.color = maxColor;
             }
             else
             {
-                bulbMaterial.DisableKeyword("_EMISSION");
                 bulbMaterial.SetColor("_EmissionColor", Color.black);
                 bulbMaterial.color = Color.gray;
             }

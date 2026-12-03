@@ -24,6 +24,7 @@ public class TunnelElectricSparks : MonoBehaviour
         sparkLight.color = isHospital ? new Color(1.0f, 0.75f, 0.3f) : new Color(0.4f, 0.75f, 1f);
         sparkLight.range = isHospital ? 7f : 9f;
         sparkLight.intensity = 0.8f; // Resplandor tenue continuo de emergencia para ilumiar la zona
+        sparkLight.shadows = LightShadows.None;
         sparkLight.enabled = true;
 
         // 2. Crear emisor de partículas de chispas en 3D
