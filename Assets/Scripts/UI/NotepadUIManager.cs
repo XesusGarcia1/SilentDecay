@@ -166,6 +166,11 @@ public class NotepadUIManager : MonoBehaviour
         }
     }
 
+    public void SetActiveTab(int tabIndex)
+    {
+        activeTab = Mathf.Clamp(tabIndex, 0, 2);
+    }
+
     public void ToggleNotepad()
     {
         if (IsOpen) CloseNotepad();
@@ -338,16 +343,25 @@ public class NotepadUIManager : MonoBehaviour
         ModularHospital.ModularHospitalGenerator gen = FindObjectOfType<ModularHospital.ModularHospitalGenerator>();
         if (gen != null && gen.isMenuMode) return;
         
-        // Aplicar escalado global a toda la libreta para móviles
+        // Aplicar escalado global a toda la libreta para móviles (y dejar espacio superior durante el tutorial guiado)
         Matrix4x4 oldMatrix = GUI.matrix;
+        bool isTutGuide = TutorialMapLogic.Instance != null && TutorialMapLogic.Instance.isNotebookTutorialActive;
+
         float padScale = this.currentUIScale;
-        if (padScale > 1.0f)
+        float topReserved = isTutGuide ? Mathf.Clamp(Screen.height * 0.155f, 92f, 145f) : 16f;
+        float bottomMargin = 16f;
+        float availableH = Mathf.Max(220f, Screen.height - topReserved - bottomMargin);
+        float maxFitScale = Mathf.Min((Screen.width - 32f) / 400f, availableH / 440f);
+        padScale = Mathf.Min(padScale, maxFitScale);
+
+        float centerY = topReserved + availableH * 0.5f;
+        Vector2 padPivot = new Vector2(Screen.width * 0.5f, centerY);
+        if (Mathf.Abs(padScale - 1.0f) > 0.001f)
         {
-            Vector2 pivot = new Vector2(Screen.width / 2f, Screen.height / 2f);
-            GUIUtility.ScaleAroundPivot(new Vector2(padScale, padScale), pivot);
+            GUIUtility.ScaleAroundPivot(new Vector2(padScale, padScale), padPivot);
         }
 
-        Rect padRect = new Rect(Screen.width / 2 - 200, Screen.height / 2 - 220, 400, 440);
+        Rect padRect = new Rect(Screen.width * 0.5f - 200f, centerY - 220f, 400f, 440f);
         
         GUI.DrawTexture(padRect, ProceduralPaperTexture.GetPaperTexture());
         

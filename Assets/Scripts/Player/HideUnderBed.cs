@@ -374,29 +374,23 @@ public class HideUnderBed : MonoBehaviour
 
         if (isHiding)
         {
-            GUIStyle style = new GUIStyle();
-            style.fontSize = 22;
-            style.alignment = TextAnchor.MiddleCenter;
-            style.fontStyle = FontStyle.Bold;
+            string exitText = "[E] Salir del Escondite";
+            if (LocalizationManager.Instance != null)
+            {
+                exitText = LocalizationManager.Instance.GetIdiomaActual() switch
+                {
+                    LocalizationManager.Idioma.ENGLISH   => "[E] Leave Hiding Spot",
+                    LocalizationManager.Idioma.PORTUGUES => "[E] Sair do Esconderijo",
+                    LocalizationManager.Idioma.РУССКИЙ   => "[E] Выйти из укрытия",
+                    _                                    => "[E] Salir del Escondite"
+                };
+            }
 
-            Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
+            InteractionPromptUI.DrawPrompt(exitText, new Color(0.2f, 0.95f, 0.35f));
 
-            GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-            GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            string exitText = "[E]  Salir del Escondite";
-
-            // Sombra negra para legibilidad
-            style.normal.textColor = Color.black;
-            GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), exitText, style);
-
-            // Texto verde distintivo
-            style.normal.textColor = new Color(0.1f, 0.95f, 0.2f);
-            GUI.Label(rect, exitText, style);
-
-            // Botón transparente interactivo para clics o taps táctiles
-            if (GUI.Button(rect, "", GUIStyle.none))
+            // Botón transparente interactivo para clics o taps táctiles sobre la zona del aviso
+            Rect tapRect = new Rect(Screen.width / 2f - 260f, Screen.height - 155f, 520f, 70f);
+            if (GUI.Button(tapRect, "", GUIStyle.none))
             {
                 MobileInput.ePressedDown = false;
                 ToggleHide(null);
@@ -406,24 +400,10 @@ public class HideUnderBed : MonoBehaviour
         {
             if (nearBed && targetBed != null)
             {
-                // nearBed ya fue validado en Update() con distancia horizontal y check de paredes.
-                // No hace falta un segundo check de distancia 3D aquí.
-                GUIStyle style = new GUIStyle();
-                style.fontSize = 22;
-                style.alignment = TextAnchor.MiddleCenter;
-                style.fontStyle = FontStyle.Bold;
-
-                Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
-
-                GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-                GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-
-                style.normal.textColor = Color.black;
-                GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), "[E]  Esconderse bajo la Cama", style);
-
-                style.normal.textColor = new Color(0.3f, 0.75f, 1f);
-                GUI.Label(rect, "[E]  Esconderse bajo la Cama", style);
+                string hideText = LocalizationManager.Instance != null
+                    ? LocalizationManager.Instance.Get("interact_bed")
+                    : "Esconderse bajo la Cama";
+                InteractionPromptUI.DrawPrompt(hideText, new Color(0.35f, 0.8f, 1f), showActionBadge: true);
             }
         }
     }

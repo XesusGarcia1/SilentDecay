@@ -268,31 +268,13 @@ public class LoreNoteItem : MonoBehaviour
         bool isTarget = playerNear && InteractionFocusManager.IsFocused(gameObject, interactDistance);
         if (!isTarget) return;
 
-        GUIStyle style = new GUIStyle();
-        style.fontSize = 22;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
-
-        Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
-
-        // Fondo oscuro
-        GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-        GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        string interactionMsg = "[E]  Examinar Registro / Diario";
+        string interactionMsg = "[E] Examinar Registro / Diario";
         if (LocalizationManager.Instance != null)
         {
             interactionMsg = LocalizationManager.Instance.Get("interact_lore_note");
         }
 
-        // Texto con sombra negra
-        style.normal.textColor = Color.black;
-        GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), interactionMsg, style);
-
-        // Texto naranja distintivo para Notas de Lore
-        style.normal.textColor = new Color(1f, 0.5f, 0.1f); // Naranja/Rojo cálido
-        GUI.Label(rect, interactionMsg, style);
+        InteractionPromptUI.DrawPrompt(interactionMsg, new Color(1f, 0.58f, 0.18f));
     }
 
     private void DrawFullscreenReading()
@@ -358,12 +340,25 @@ public class LoreNoteItem : MonoBehaviour
 
         GUILayout.EndArea();
 
-        // Botón inferior para cerrar la lectura
+        // Botón inferior para cerrar la lectura (adaptado a Móvil vs PC y localizado)
         float btnW = 200f;
         float btnH = 45f;
         Rect closeBtnRect = new Rect(paperRect.x + paperRect.width / 2f - btnW / 2f, paperRect.y + paperRect.height - 70f, btnW, btnH);
+
+        string closeWord = "Cerrar";
+        if (LocalizationManager.Instance != null)
+        {
+            closeWord = LocalizationManager.Instance.GetIdiomaActual() switch
+            {
+                LocalizationManager.Idioma.ENGLISH   => "Close",
+                LocalizationManager.Idioma.PORTUGUES => "Fechar",
+                LocalizationManager.Idioma.РУССКИЙ   => "Закрыть",
+                _                                    => "Cerrar"
+            };
+        }
+        string closeLabel = PlatformUI.IsMobile ? closeWord : $"{closeWord} [E]";
         
-        if (GUI.Button(closeBtnRect, "Cerrar [E]", closeStyle))
+        if (GUI.Button(closeBtnRect, closeLabel, closeStyle))
         {
             CloseReading();
         }

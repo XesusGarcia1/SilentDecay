@@ -302,22 +302,64 @@ public class TutorialMapLogic : MonoBehaviour
             }
         }
 
-        // 3. Configurar Cajones de Escritorio (DrawerInteract)
-        ModularHospital.DrawerInteract drawer = FindFirstObjectByType<ModularHospital.DrawerInteract>();
+        // 3. Configurar Cajones de Escritorio (DrawerInteract) de forma determinista
+        ModularHospital.DrawerInteract drawer = null;
+        if (keycardObj != null)
+        {
+            drawer = keycardObj.GetComponentInParent<ModularHospital.DrawerInteract>();
+        }
         if (drawer == null)
         {
+            drawer = FindFirstObjectByType<ModularHospital.DrawerInteract>();
+        }
+
+        if (drawer == null)
+        {
+            // Prioridad 1: objeto hijo/padre con nombre específico de cajón ("cajon" / "drawer"), eligiendo el más cercano a la tarjeta
+            Transform bestDrawerTrans = null;
+            float bestDist = float.MaxValue;
+
             foreach (Transform t in allTransforms)
             {
                 if (t == null) continue;
                 string n = t.name.ToLower();
-                if (n.Contains("cajon") || n.Contains("drawer") || n.Contains("desk") || n.Contains("mesa"))
+                if (n.Contains("canvas") || n.Contains("ui") || n.Contains("room") || n.Contains("wall") || n.Contains("door")) continue;
+
+                if (n.Contains("cajon") || n.Contains("drawer"))
                 {
-                    if (!n.Contains("canvas") && !n.Contains("ui") && !n.Contains("room") && !n.Contains("wall") && !n.Contains("door"))
+                    float d = keycardObj != null ? Vector3.Distance(t.position, keycardObj.transform.position) : 0f;
+                    if (d < bestDist)
                     {
-                        drawer = t.gameObject.AddComponent<ModularHospital.DrawerInteract>();
-                        break;
+                        bestDist = d;
+                        bestDrawerTrans = t;
                     }
                 }
+            }
+
+            // Prioridad 2 (solo si no existe ningún objeto de cajón): escritorio/mesa más cercana a la tarjeta
+            if (bestDrawerTrans == null)
+            {
+                foreach (Transform t in allTransforms)
+                {
+                    if (t == null) continue;
+                    string n = t.name.ToLower();
+                    if (n.Contains("canvas") || n.Contains("ui") || n.Contains("room") || n.Contains("wall") || n.Contains("door")) continue;
+
+                    if (n.Contains("desk") || n.Contains("mesa"))
+                    {
+                        float d = keycardObj != null ? Vector3.Distance(t.position, keycardObj.transform.position) : 0f;
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            bestDrawerTrans = t;
+                        }
+                    }
+                }
+            }
+
+            if (bestDrawerTrans != null)
+            {
+                drawer = bestDrawerTrans.gameObject.AddComponent<ModularHospital.DrawerInteract>();
             }
         }
 
@@ -444,12 +486,15 @@ public class TutorialMapLogic : MonoBehaviour
 
         isNotebookTutorialActive = true;
         notebookTutorialStep = 0; // Explicar pestaña Clave
+        if (NotepadUIManager.Instance != null) NotepadUIManager.Instance.SetActiveTab(0);
 
         yield return new WaitForSeconds(6.5f);
         notebookTutorialStep = 1; // Explicar pestaña Mapa
+        if (NotepadUIManager.Instance != null) NotepadUIManager.Instance.SetActiveTab(1);
 
         yield return new WaitForSeconds(6.5f);
         notebookTutorialStep = 2; // Explicar pestaña Registros/Lore
+        if (NotepadUIManager.Instance != null) NotepadUIManager.Instance.SetActiveTab(2);
 
         yield return new WaitForSeconds(6.5f);
         notebookTutorialStep = 3; // Finalización del recorrido guiado
@@ -517,17 +562,20 @@ public class TutorialMapLogic : MonoBehaviour
     {
         if (isVictoryActive)
         {
+            GUI.depth = -150;
             DrawVictoryScreen();
+            return;
+        }
+
+        if (isNotebookTutorialActive)
+        {
+            GUI.depth = -60; // Siempre por encima del cuaderno y el resto del HUD
+            DrawNotebookTutorialOverlay();
             return;
         }
 
         Draw3DTargetMarkers();
         DrawGuidedBanner();
-
-        if (isNotebookTutorialActive)
-        {
-            DrawNotebookTutorialOverlay();
-        }
     }
 
     private void Draw3DTargetMarkers()
@@ -614,12 +662,23 @@ public class TutorialMapLogic : MonoBehaviour
                 break;
         }
 
-        // Posicionar el recuadro informativo arriba en la barra superior para jamás tapar la libreta ni las notas
-        Rect rect = new Rect(sWidth * 0.08f, 15f, sWidth * 0.84f, sHeight * 0.13f);
-        GUI.color = new Color(0.02f, 0.08f, 0.18f, 0.95f);
-        GUI.Box(rect, GUIContent.none);
+        // Posicionar el recuadro informativo limpio en la franja superior (el cuaderno se ajusta debajo automáticamente)
+        float boxW = Mathf.Min(sWidth * 0.80f, 980f);
+        float boxH = Mathf.Clamp(sHeight * 0.135f, 76f, 125f);
+        Rect rect = new Rect((sWidth - boxW) * 0.5f, 10f, boxW, boxH);
+
+        GUI.color = new Color(0.03f, 0.08f, 0.15f, 0.94f);
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+
+        // Borde sutil cyan
+        GUI.color = new Color(0.25f, 0.90f, 1f, 0.65f);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.y + rect.height - 2f, rect.width, 2f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, 2f, rect.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x + rect.width - 2f, rect.y, 2f, rect.height), Texture2D.whiteTexture);
+
         GUI.color = Color.white;
-        GUI.Label(rect, text, guideStyle);
+        GUI.Label(new Rect(rect.x + 14f, rect.y + 4f, rect.width - 28f, rect.height - 8f), text, guideStyle);
     }
 
     private void DrawGuidedBanner()
@@ -650,6 +709,17 @@ public class TutorialMapLogic : MonoBehaviour
                 break;
             case 2:
                 message = Loc("tut_step_2", "¡SUBGENERADORES LISTOS!\nTe otorgamos 1 Fusible de repuesto. Ve a la Caja de Fusibles (FuseBox) y presiona [E] para rearmar.");
+                if (PlatformUI.IsMobile && !string.IsNullOrEmpty(message))
+                {
+                    string btnWord = LocalizationManager.Instance != null ? LocalizationManager.Instance.GetIdiomaActual() switch
+                    {
+                        LocalizationManager.Idioma.ENGLISH   => "the Hand button",
+                        LocalizationManager.Idioma.PORTUGUES => "o botão de Mão",
+                        LocalizationManager.Idioma.РУССКИЙ   => "кнопку руки",
+                        _                                    => "el botón de Mano"
+                    } : "el botón de Mano";
+                    message = message.Replace("[E]", btnWord);
+                }
                 break;
             case 3:
                 message = Loc("tut_step_3", "¡EXPLICACIÓN DE LIBRETA EN PROGRESO!\nRevisa las pestañas en pantalla.");
@@ -664,15 +734,22 @@ public class TutorialMapLogic : MonoBehaviour
 
         if (!string.IsNullOrEmpty(message))
         {
-            float boxW = sWidth * 0.85f;
-            float boxH = sHeight * 0.12f;
-            Rect rect = new Rect((sWidth - boxW) / 2f, 25f, boxW, boxH);
+            // Ancho acotado al centro para no pisar el indicador REC (izquierda) ni Fusibles (derecha)
+            float boxW = Mathf.Min(sWidth * 0.62f, 820f);
+            float boxH = Mathf.Clamp(sHeight * 0.115f, 68f, 115f);
+            Rect rect = new Rect((sWidth - boxW) * 0.5f, 20f, boxW, boxH);
 
-            GUI.color = new Color(0f, 0f, 0f, 0.75f);
-            GUI.Box(rect, GUIContent.none);
+            GUI.color = new Color(0.04f, 0.04f, 0.06f, 0.82f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+
+            GUI.color = new Color(1f, 0.85f, 0.25f, 0.55f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 1.5f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.x, rect.y + rect.height - 1.5f, rect.width, 1.5f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, 1.5f, rect.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(rect.x + rect.width - 1.5f, rect.y, 1.5f, rect.height), Texture2D.whiteTexture);
+
             GUI.color = Color.white;
-
-            GUI.Label(rect, message, bannerStyle);
+            GUI.Label(new Rect(rect.x + 12f, rect.y + 4f, rect.width - 24f, rect.height - 8f), message, bannerStyle);
         }
     }
 

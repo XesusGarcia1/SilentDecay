@@ -34,6 +34,10 @@ public class MainMenuManager : MonoBehaviour
     [Tooltip("Enlace a la tienda para adquirir el juego completo")]
     public string fullGameStoreURL = "https://xevorastudio.itch.io/silent-decay";
 
+    [Header("Simulación de Plataforma (Solo Editor)")]
+    [Tooltip("Solo en el Editor de Unity: activa la vista/textos de celular (icono de mano, sensibilidad táctil, sin Pantalla Completa) para previsualizar móvil sin compilar APK.")]
+    public bool simulateMobileInEditor = false;
+
     [Header("Modo de Pruebas Global (Developer Test Mode)")]
     [Tooltip("Activa todas las ayudas globales: Inicia con tarjeta, burla tarjeta, burla energía en Hospital; auto-activa generadores en Túneles; y entrega todas las llaves, repara escaleras y da mapa en Depósito")]
     public bool testModeEnableAll = false;
@@ -95,15 +99,21 @@ public class MainMenuManager : MonoBehaviour
     [HideInInspector] public MenuScreenDepotOptions   screenDepotOptions;
     [HideInInspector] public MenuScreenSettings       screenSettings;
 
+    // ─── Estado de transición de UI (evita doble toque y toques fantasma en Android) ───
+    private float stateChangedTime = -10f;
+    public bool CanAcceptInput => (Time.unscaledTime - stateChangedTime) >= 0.08f;
+
     // ─────────────────────────────────────────────────────────────────────────
     void Awake()
     {
+        PlatformUI.SimulateMobileInEditor = simulateMobileInEditor;
         CheckSaveDataVersion();
         DevTestSettings.SyncFromMainMenu(this);
     }
 
     void OnValidate()
     {
+        PlatformUI.SimulateMobileInEditor = simulateMobileInEditor;
         if (resetCampaignProgress)
         {
             ResetCampaignProgress();
@@ -114,6 +124,7 @@ public class MainMenuManager : MonoBehaviour
 
     void Start()
     {
+        PlatformUI.SimulateMobileInEditor = simulateMobileInEditor;
         DevTestSettings.SyncFromMainMenu(this);
         InitRenderSettings();
         InitScreenOrientation();
@@ -237,11 +248,19 @@ public class MainMenuManager : MonoBehaviour
             sfxAudioSource.PlayOneShot(buttonClickSound, 0.45f);
     }
 
-    public void GoTo(MenuState state) => currentState = state;
+    public void GoTo(MenuState state)
+    {
+        currentState = state;
+        stateChangedTime = Time.unscaledTime;
+        // Limpiar controles activos de IMGUI para evitar que el primer toque en la nueva pantalla se pierda en móvil
+        GUIUtility.hotControl = 0;
+        GUIUtility.keyboardControl = 0;
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     void Update()
     {
+        PlatformUI.SimulateMobileInEditor = simulateMobileInEditor;
         cameraController?.Tick();
     }
 
@@ -249,38 +268,40 @@ public class MainMenuManager : MonoBehaviour
 
     void OnGUI()
     {
-        // Escalado dinámico 1920x1080
-        Vector2 scaleRef = new Vector2(1920f, 1080f);
+        // Escalado UNIFORME (sin deformación horizontal en pantallas 20:9 de celular)
+        PlatformUI.GetUniformVirtualCanvas(1920f, 1080f, out float scale, out float vW, out float vH);
         Matrix4x4 svMat = GUI.matrix;
-        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity,
-            new Vector3(Screen.width / scaleRef.x, Screen.height / scaleRef.y, 1f));
+        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
-        // Overlay oscuro de la barra lateral
-        GUI.DrawTexture(new Rect(0, 0, 1920f, 1080f), sidebarTex);
+        // Asegurar textura de fondo tras cambios de contexto gráfico en Android
+        if (sidebarTex == null) InitTextures();
+
+        // Overlay oscuro sutil de pantalla completa
+        GUI.DrawTexture(new Rect(0f, 0f, vW, vH), sidebarTex);
 
         // --- FILTRO DE BRILLO / GAMMA UI EN TIEMPO REAL ---
         float currentGamma = PlayerPrefs.GetFloat("GammaLevel", 1.0f);
         if (currentGamma < 1.00f)
         {
-            // Dibujar una capa negra semitransparente para oscurecer el fondo
             float opacity = Mathf.Lerp(0f, 0.85f, (1.00f - currentGamma) / 0.50f);
             Color prevColor = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, opacity);
-            GUI.DrawTexture(new Rect(0, 0, 1920f, 1080f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0f, 0f, vW, vH), Texture2D.whiteTexture);
             GUI.color = prevColor;
         }
 
-        // Estilos compartidos cacheados (crucial para no crear texturas dinámicas cada frame)
+        // Estilos compartidos cacheados
         if (cachedStyles == null)
         {
             cachedStyles = new MenuStyles(btnNormalTexture, btnHoverTexture);
         }
         var styles = cachedStyles;
 
-        // Título
-        float areaHeight = (titleLogo != null) ? Mathf.Max(150f, logoHeight + 50f) : 150f;
-        GUILayout.BeginArea(new Rect(0, 60, 1920f, areaHeight));
-        
+        // Encabezado: Título / Logo + Cinta VHS
+        float topY = 46f;
+        float areaHeight = (titleLogo != null) ? Mathf.Max(135f, logoHeight + 44f) : 135f;
+        GUILayout.BeginArea(new Rect(0f, topY, vW, areaHeight));
+
         if (titleLogo != null)
         {
             GUILayout.BeginHorizontal();
@@ -295,22 +316,34 @@ public class MainMenuManager : MonoBehaviour
         {
             GUILayout.Label(gameTitle, styles.Title, GUILayout.Height(65));
         }
-        
-        GUILayout.Label("• REC  00:00:01  |  VHS  |  BACKROOMS  |  OCT.24 1997", styles.SubTitle, GUILayout.Height(22));
+
+        GUILayout.Label("• REC  00:00:01  |  VHS  |  BACKROOMS  |  OCT.24 1997", styles.SubTitle, GUILayout.Height(24));
         GUILayout.EndArea();
 
-        // El contenido siempre arranca debajo del logo+VHS, sin importar el estado
+        // El contenido siempre arranca debajo del logo+VHS, centrado en el ancho virtual real
         bool isSettingsCalibrating = (currentState == MenuState.Settings && screenSettings != null && screenSettings.IsCalibrating);
-        float logoAreaBottom = 60f + Mathf.Max(150f, logoHeight + 50f) + 10f;
-        float availableH = 1080f - logoAreaBottom - 20f; // Espacio restante hasta el borde inferior
+        float logoAreaBottom = topY + areaHeight + 10f;
+        float availableH = vH - logoAreaBottom - 24f;
 
-        int menuW = (currentState == MenuState.LevelSelect) ? 960 :
-                    (currentState == MenuState.PlayOptions || currentState == MenuState.DepotOptions) ? 1100 :
-                    (isSettingsCalibrating ? 820 : (currentState == MenuState.Settings ? 720 : 640));
-        int menuH = isSettingsCalibrating ? 620 : (int)Mathf.Min(700f, availableH);
+        float menuW = (currentState == MenuState.LevelSelect) ? 940f :
+                      (currentState == MenuState.PlayOptions || currentState == MenuState.DepotOptions) ? 1060f :
+                      (isSettingsCalibrating ? 840f : (currentState == MenuState.Settings ? 780f : 600f));
+        menuW = Mathf.Min(menuW, vW - 80f);
+
+        float menuH = isSettingsCalibrating ? Mathf.Min(650f, availableH) : Mathf.Min(730f, availableH);
         float menuY = logoAreaBottom;
-        GUILayout.BeginArea(new Rect(1920f / 2f - menuW / 2f, menuY, menuW, menuH));
-        GUILayout.Space(10);
+
+        // Contenedor con marco oscuro limpio en subpantallas para mejorar contraste y UX
+        Rect areaRect = new Rect((vW - menuW) * 0.5f, menuY, menuW, menuH);
+        if (currentState != MenuState.Main && currentState != MenuState.LevelSelect)
+        {
+            GUILayout.BeginArea(areaRect, styles.PanelBox);
+        }
+        else
+        {
+            GUILayout.BeginArea(areaRect);
+        }
+        GUILayout.Space(8);
 
         switch (currentState)
         {
@@ -323,45 +356,28 @@ public class MainMenuManager : MonoBehaviour
 
         GUILayout.EndArea();
 
-        // Redes sociales (en todas las pantallas excepto LevelSelect y cuando calibramos)
-        if (currentState != MenuState.LevelSelect && !isSettingsCalibrating)
-            screenMain?.DrawSocialButtons();
+        // Redes sociales + selector rápido de idioma ÚNICAMENTE en la pantalla principal (evita solapamientos con Ajustes)
+        if (currentState == MenuState.Main)
+        {
+            Rect safeGui = PlatformUI.GetSafeAreaGUI();
+            float rightMargin = (Screen.width - (safeGui.x + safeGui.width)) / scale;
+            float topMargin   = safeGui.y / scale;
+            screenMain?.DrawSocialButtons(vW - rightMargin, vH);
+            screenMain?.DrawQuickLanguageSelector(styles, vW - rightMargin, topMargin);
+        }
 
         GUI.matrix = svMat;
     }
 
-    /// <summary>
-    /// Comprueba la versión de datos guardados en el dispositivo (Móvil y PC).
-    /// Si el usuario viene de versiones de prueba/beta previas (SaveDataVersion < 1),
-    /// limpia automáticamente los mapas completados una única vez para el lanzamiento oficial 1.0,
-    /// conservando intactos sus ajustes de usuario (volumen, calidad, sensibilidad, idioma).
-    /// En futuras actualizaciones no volverá a borrar nada porque SaveDataVersion ya será 1.
-    /// </summary>
     private void CheckSaveDataVersion()
     {
-        const int TARGET_SAVE_VERSION = 1;
-        int currentSaveVersion = PlayerPrefs.GetInt("SaveDataVersion", 0);
-
-        if (currentSaveVersion < TARGET_SAVE_VERSION)
-        {
-            Debug.Log($"[MainMenuManager] Versión de guardado anterior detectada ({currentSaveVersion}). Limpiando progreso de beta para el lanzamiento final...");
-            ResetCampaignProgress();
-            PlayerPrefs.SetInt("SaveDataVersion", TARGET_SAVE_VERSION);
-            PlayerPrefs.Save();
-            Debug.Log($"[MainMenuManager] SaveDataVersion actualizada a {TARGET_SAVE_VERSION}. Progreso de campaña listo para lanzamiento oficial.");
-        }
+        SaveManager.EnsureSaveVersion();
     }
 
     [ContextMenu("Resetear Progreso de Campaña")]
     public void ResetCampaignProgress()
     {
-        PlayerPrefs.DeleteKey("Campaign_HospitalCompleted");
-        PlayerPrefs.DeleteKey("Campaign_TunnelsCompleted");
-        PlayerPrefs.DeleteKey("Campaign_HospitalUnlocked");
-        PlayerPrefs.DeleteKey("Campaign_TunnelsUnlocked");
-        PlayerPrefs.DeleteKey("HospitalCompleted");
-        PlayerPrefs.DeleteKey("TunnelsCompleted");
-        PlayerPrefs.Save();
+        SaveManager.ResetCampaignProgress();
         Debug.Log("[MainMenuManager] 🧹 Progreso guardado de campaña reseteado exitosamente.");
     }
 }

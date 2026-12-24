@@ -727,8 +727,7 @@ public class ElevatorController : MonoBehaviour
         // Guardar progreso: Nivel 1 completado, desbloquea Nivel 2 (Túneles) si no es versión Demo
         if (!DevTestSettings.isDemoBuild)
         {
-            PlayerPrefs.SetInt("Campaign_HospitalCompleted", 1);
-            PlayerPrefs.Save();
+            SaveManager.MarkHospitalCompleted();
             Debug.Log("[ElevatorController] 🏆 ¡Nivel 1 (Hospital) completado! Nivel 2 (Túneles) desbloqueado.");
         }
         else
@@ -1087,22 +1086,11 @@ public class ElevatorController : MonoBehaviour
 
         if (string.IsNullOrEmpty(promptText)) return;
 
-        GUIStyle style = new GUIStyle();
-        style.fontSize = 22;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
+        bool canInteractPrompt = !isFake && !isCalling &&
+            ((isInside && hasPower) ||
+             (!isInside && ((!keycardUsed && !bypassKeycard && hasKeycard) || ((keycardUsed || bypassKeycard) && !isArrived && hasPower))));
 
-        Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 150, 520, 50);
-
-        GUI.color = new Color(0f, 0f, 0f, 0.7f);
-        GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        style.normal.textColor = Color.black;
-        GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), promptText, style);
-
-        style.normal.textColor = textColor;
-        GUI.Label(rect, promptText, style);
+        InteractionPromptUI.DrawPrompt(promptText, textColor, showActionBadge: canInteractPrompt, yOffsetFromBottom: 140f);
     }
 }
 

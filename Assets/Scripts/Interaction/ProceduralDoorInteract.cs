@@ -438,17 +438,6 @@ public class ProceduralDoorInteract : MonoBehaviour
     {
         if (playerNear && !isUIActive())
         {
-            GUIStyle promptStyle = new GUIStyle();
-            promptStyle.fontSize = 20;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.fontStyle = FontStyle.Bold;
-            promptStyle.normal.textColor = isLocked ? new Color(1f, 0.3f, 0.3f) : Color.white;
-
-            Rect promptRect = new Rect(Screen.width / 2 - 200, Screen.height - 120, 400, 40);
-            GUI.color = isLocked ? new Color(0.3f, 0f, 0f, 0.85f) : new Color(0f, 0.1f, 0.2f, 0.75f);
-            GUI.DrawTexture(new Rect(promptRect.x - 10, promptRect.y - 5, promptRect.width + 20, promptRect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
             bool hasRequiredKey = false;
             if (string.IsNullOrEmpty(requiredKeyID))
             {
@@ -459,8 +448,13 @@ public class ProceduralDoorInteract : MonoBehaviour
                 hasRequiredKey = MetalKeyItem.collectedKeys.Contains(requiredKeyID);
             }
 
-            string action = isLocked ? (hasRequiredKey ? LocalizationManager.Instance.Get("interact_use_key") : LocalizationManager.Instance.Get("interact_door_locked")) : (isOpen ? LocalizationManager.Instance.Get("interact_door_close") : LocalizationManager.Instance.Get("interact_door_open"));
-            GUI.Label(promptRect, "[E] " + action, promptStyle);
+            string action = isLocked
+                ? (hasRequiredKey ? LocalizationManager.Instance.Get("interact_use_key") : LocalizationManager.Instance.Get("interact_door_locked"))
+                : (isOpen ? LocalizationManager.Instance.Get("interact_door_close") : LocalizationManager.Instance.Get("interact_door_open"));
+
+            Color promptColor = isLocked ? new Color(1f, 0.35f, 0.35f) : Color.white;
+            bool canInteract = !isLocked || hasRequiredKey;
+            InteractionPromptUI.DrawPrompt(action, promptColor, showActionBadge: canInteract);
         }
     }
 

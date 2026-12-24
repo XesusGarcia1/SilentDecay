@@ -593,29 +593,14 @@ public class PowerBox : MonoBehaviour
         ModularHospital.ModularHospitalGenerator generator = FindFirstObjectByType<ModularHospital.ModularHospitalGenerator>();
         if (generator != null && generator.isMenuMode) return;
 
-        // 0. Cartel de interacción [E] cuando la mirilla enfoca directamente la Caja de Fusibles (distancia corta 2.2m)
+        // 0. Cartel de interacción cuando la mirilla enfoca directamente la Caja de Fusibles (distancia corta 2.2m)
         if (InteractionFocusManager.IsFocused(gameObject, 2.2f))
         {
-            GUIStyle pStyle = new GUIStyle();
-            pStyle.fontSize = 22;
-            pStyle.alignment = TextAnchor.MiddleCenter;
-            pStyle.fontStyle = FontStyle.Bold;
-
-            Rect pRect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
-
-            GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-            GUI.DrawTexture(new Rect(pRect.x - 10, pRect.y - 5, pRect.width + 20, pRect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
             string pbPrompt = LocalizationManager.Instance != null 
                 ? LocalizationManager.Instance.Get("interact_powerbox")
-                : "[E]  Rearmar Caja de Fusibles";
-
-            pStyle.normal.textColor = Color.black;
-            GUI.Label(new Rect(pRect.x + 2, pRect.y + 2, pRect.width, pRect.height), pbPrompt, pStyle);
-
-            pStyle.normal.textColor = isPowerOut ? new Color(1f, 0.4f, 0.4f) : new Color(0.4f, 1f, 0.5f);
-            GUI.Label(pRect, pbPrompt, pStyle);
+                : "[E] Rearmar Caja de Fusibles";
+            Color pbColor = isPowerOut ? new Color(1f, 0.42f, 0.42f) : new Color(0.4f, 1f, 0.5f);
+            InteractionPromptUI.DrawPrompt(pbPrompt, pbColor);
         }
         // 1. Mensaje de advertencia temporal en el centro de la pantalla
         if (showWarningTimer > 0f)

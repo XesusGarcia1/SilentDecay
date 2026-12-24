@@ -178,6 +178,12 @@ public class PauseMenuManager : MonoBehaviour
         // Detectar pulsación de la tecla Escape
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            if (KeypadController.AnyKeypadOpen)
+            {
+                KeypadController.ActiveOpenKeypad.CloseKeypad();
+                return;
+            }
+
             if (GuideMapUI.Instance != null && GuideMapUI.isOpen)
             {
                 GuideMapUI.Instance.CloseMap();
@@ -316,8 +322,24 @@ public class PauseMenuManager : MonoBehaviour
         }
 
         // --- INTERFAZ DE MENÚ DE PAUSA ---
+        if (pauseBgTex == null)
+        {
+            pauseBgTex = new Texture2D(2, 2);
+            Color tintColor = new Color(0f, 0f, 0f, 0.68f);
+            pauseBgTex.SetPixel(0, 0, tintColor);
+            pauseBgTex.SetPixel(0, 1, tintColor);
+            pauseBgTex.SetPixel(1, 0, tintColor);
+            pauseBgTex.SetPixel(1, 1, tintColor);
+            pauseBgTex.Apply();
+        }
+
+        // Escalado UNIFORME (evita cortes en pantallas 720p y deformación en 20:9)
+        PlatformUI.GetUniformVirtualCanvas(1920f, 1080f, out float pScale, out float vW, out float vH);
+        Matrix4x4 oldMat = GUI.matrix;
+        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(pScale, pScale, 1f));
+
         // Pintar fondo oscuro semi-transparente sobre toda la pantalla
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), pauseBgTex);
+        GUI.DrawTexture(new Rect(0, 0, vW, vH), pauseBgTex);
 
         if (btnNormalTexture == null)
             btnNormalTexture = Resources.Load<Texture2D>("Texturas/UI/Btn_Normal");
@@ -334,64 +356,75 @@ public class PauseMenuManager : MonoBehaviour
         // --- RENDER DE LA PANTALLA DE CALIBRACIÓN DE BRILLO EN PARTIDA ---
         if (isCalibratingGamma)
         {
-            int calibW = 820;
-            int calibH = 580;
-            GUILayout.BeginArea(new Rect(Screen.width / 2 - calibW / 2, Screen.height / 2 - calibH / 2, calibW, calibH));
+            float calibW = Mathf.Min(860f, vW - 60f);
+            float calibH = Mathf.Min(640f, vH - 60f);
+            GUILayout.BeginArea(new Rect((vW - calibW) * 0.5f, (vH - calibH) * 0.5f, calibW, calibH), s.PanelBox);
             DrawGammaCalibrationArea(s.Label, s.Button, s.SectionHeader, s);
             GUILayout.EndArea();
+            GUI.matrix = oldMat;
             return;
         }
 
         // Título del menú de pausa
-        GUILayout.BeginArea(new Rect(0, 80, Screen.width, 150));
+        GUILayout.BeginArea(new Rect(0, 60, vW, 130));
         
         GUIStyle titleStyle = new GUIStyle(s.Title);
-        titleStyle.fontSize = 50;
+        titleStyle.fontSize = 54;
         
-        GUILayout.Label(LocalizationManager.Instance.Get("pause_title"), titleStyle, GUILayout.Height(55));
-        GUILayout.Label(LocalizationManager.Instance.Get("pause_subtitle"), s.SubTitle, GUILayout.Height(20));
+        GUILayout.Label(LocalizationManager.Instance.Get("pause_title"), titleStyle, GUILayout.Height(60));
+        GUILayout.Label(LocalizationManager.Instance.Get("pause_subtitle"), s.SubTitle, GUILayout.Height(24));
         GUILayout.EndArea();
 
         // Contenedor central de botones
-        // El título ocupa y=80 a y=230 (height=150). El contenido siempre arranca debajo.
-        float titleAreaBottom = 245f; // 80 (top) + 150 (height) + 15 margen extra
-        float availableH = Screen.height - titleAreaBottom - 20f;
+        float titleAreaBottom = 205f;
+        float availableH = vH - titleAreaBottom - 30f;
 
-        int menuWidth  = (currentState == PauseState.Settings) ? 720 : 450;
-        int menuHeight = (currentState == PauseState.Settings)
-            ? (int)Mathf.Min(700f, availableH)
-            : 450;
+        float menuWidth  = (currentState == PauseState.Settings) ? Mathf.Min(780f, vW - 80f) : 500f;
+        float menuHeight = (currentState == PauseState.Settings)
+            ? Mathf.Min(740f, availableH)
+            : 290f;
         float menuY = (currentState == PauseState.Settings)
             ? titleAreaBottom
-            : Screen.height / 2f - 80f;
-        GUILayout.BeginArea(new Rect(Screen.width / 2 - menuWidth / 2, menuY, menuWidth, menuHeight));
+            : titleAreaBottom + (availableH - menuHeight) * 0.35f;
+
+        // Usar marco oscuro únicamente en Settings (donde agrupa pestañas y sliders);
+        // en la pantalla simple de 3 botones de Pausa dejar los botones limpios sin caja sobrante.
+        Rect pauseAreaRect = new Rect((vW - menuWidth) * 0.5f, menuY, menuWidth, menuHeight);
+        if (currentState == PauseState.Settings)
+        {
+            GUILayout.BeginArea(pauseAreaRect, s.PanelBox);
+        }
+        else
+        {
+            GUILayout.BeginArea(pauseAreaRect);
+        }
 
         if (currentState == PauseState.Paused)
         {
             GUILayout.Space(20);
             
             // BOTÓN REANUDAR
-            if (GUILayout.Button(LocalizationManager.Instance.Get("pause_resume"), s.Button, GUILayout.Height(60)))
+            if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_resume"), s.PrimaryButton, true, GUILayout.Height(66)))
             {
                 ResumeGame();
             }
-            GUILayout.Space(25);
+            GUILayout.Space(22);
 
             // BOTÓN OPCIONES
-            if (GUILayout.Button(LocalizationManager.Instance.Get("pause_options"), s.Button, GUILayout.Height(60)))
+            if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_options"), s.Button, true, GUILayout.Height(64)))
             {
                 PlayClickSound();
                 currentState = PauseState.Settings;
             }
-            GUILayout.Space(15);
+            GUILayout.Space(22);
 
             // BOTÓN SALIR AL MENÚ
             var quitBtnStyle = new GUIStyle(s.Button);
-            quitBtnStyle.normal.textColor = new Color(0.7f, 0.7f, 0.7f);
-            if (GUILayout.Button(LocalizationManager.Instance.Get("pause_quit"), quitBtnStyle, GUILayout.Height(60)))
+            quitBtnStyle.normal.textColor = new Color(0.78f, 0.78f, 0.80f);
+            if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_quit"), quitBtnStyle, true, GUILayout.Height(64)))
             {
                 PlayClickSound();
-                Time.timeScale = 1f; // Reestablecer escala de tiempo antes de cambiar de escena
+                Time.timeScale = 1f;
                 
                 if (SilentDecay.Core.AdManager.Instance != null)
                 {
@@ -408,54 +441,49 @@ public class PauseMenuManager : MonoBehaviour
         }
         else if (currentState == PauseState.Settings)
         {
-            GUILayout.Label(LocalizationManager.Instance.Get("pause_settings_title"), s.SectionHeader, GUILayout.Height(50));
-            GUILayout.Space(15);
-
-            // Estilos para pestañas
-            GUIStyle tabButtonStyle = new GUIStyle(s.TabButton);
-            tabButtonStyle.fontSize = 15;
+            GUILayout.Label(LocalizationManager.Instance.Get("pause_settings_title"), s.SectionHeader, GUILayout.Height(42));
+            GUILayout.Space(12);
 
             GUILayout.BeginHorizontal();
             
-            // Pestaña Audio & Sensibilidad
-            tabButtonStyle.normal.textColor = activeSettingsTab == 0 ? s.BrandRed : Color.gray;
-            if (GUILayout.Button(LocalizationManager.Instance.Get("pause_tab_audio"), tabButtonStyle, GUILayout.Height(35)))
+            if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_tab_audio"), activeSettingsTab == 0 ? s.TabButtonActive : s.TabButton, true, GUILayout.Height(40)))
             {
                 PlayClickSound();
                 activeSettingsTab = 0;
             }
 
-            // Pestaña Gráficos y Rendimiento
-            tabButtonStyle.normal.textColor = activeSettingsTab == 1 ? s.BrandRed : Color.gray;
-            if (GUILayout.Button(LocalizationManager.Instance.Get("pause_tab_graphics"), tabButtonStyle, GUILayout.Height(35)))
+            if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_tab_graphics"), activeSettingsTab == 1 ? s.TabButtonActive : s.TabButton, true, GUILayout.Height(40)))
             {
                 PlayClickSound();
                 activeSettingsTab = 1;
             }
 
-            // Pestaña Controles
-            tabButtonStyle.normal.textColor = activeSettingsTab == 2 ? s.BrandRed : Color.gray;
             string controlsTabTitle = GetLocalized("CONTROLES", "CONTROLS", "CONTROLES", "УПРАВЛЕНИЕ");
-            if (GUILayout.Button(controlsTabTitle, tabButtonStyle, GUILayout.Height(35)))
+            if (MenuStyles.DrawButton(controlsTabTitle, activeSettingsTab == 2 ? s.TabButtonActive : s.TabButton, true, GUILayout.Height(40)))
             {
                 PlayClickSound();
                 activeSettingsTab = 2;
             }
             
             GUILayout.EndHorizontal();
-            GUILayout.Space(20);
+            GUILayout.Space(18);
 
             if (activeSettingsTab == 0)
             {
+                bool isMobile = PlatformUI.IsMobile;
+
                 // 1. Control de volumen
                 GUILayout.Label(LocalizationManager.Instance.GetFormat("pause_volume", Mathf.RoundToInt(masterVolume * 100)), s.Label);
-                masterVolume = GUILayout.HorizontalSlider(masterVolume, 0f, 1f, s.SliderTrack, s.SliderThumb, GUILayout.Height(32f));
+                masterVolume = GUILayout.HorizontalSlider(masterVolume, 0f, 1f, s.SliderTrack, s.SliderThumb, GUILayout.Height(36f));
                 AudioListener.volume = masterVolume;
-                GUILayout.Space(8);
+                GUILayout.Space(10);
 
-                // 2. Control de sensibilidad
-                GUILayout.Label(LocalizationManager.Instance.GetFormat("pause_sensitivity", mouseSensitivity), s.Label);
-                mouseSensitivity = GUILayout.HorizontalSlider(mouseSensitivity, 0.5f, 6.0f, s.SliderTrack, s.SliderThumb, GUILayout.Height(32f));
+                // 2. Control de sensibilidad (Móvil: Sensibilidad Táctil | PC: Sensibilidad del Mouse)
+                string sensLabel = isMobile
+                    ? $"{GetLocalized("Sensibilidad Táctil", "Touch Sensitivity", "Sensibilidade Tátil", "Чувствительность касания")}: {mouseSensitivity:F1}"
+                    : LocalizationManager.Instance.GetFormat("pause_sensitivity", mouseSensitivity);
+                GUILayout.Label(sensLabel, s.Label);
+                mouseSensitivity = GUILayout.HorizontalSlider(mouseSensitivity, 0.5f, 6.0f, s.SliderTrack, s.SliderThumb, GUILayout.Height(36f));
                 if (playerObj != null)
                 {
                     var controller = playerObj.GetComponentInChildren<StarterAssets.FirstPersonController>();
@@ -464,44 +492,44 @@ public class PauseMenuManager : MonoBehaviour
                         controller.RotationSpeed = mouseSensitivity;
                     }
                 }
-                GUILayout.Space(8);
+                GUILayout.Space(10);
 
                 // 3. Control de Escala de Interfaz / HUD (Móvil y PC)
                 float currentHudScale = PlayerPrefs.GetFloat("HUDScale", 1.25f);
                 GUILayout.Label(LocalizationManager.Instance.GetFormat("pause_hud", currentHudScale), s.Label);
-                float newHudScale = GUILayout.HorizontalSlider(currentHudScale, 0.85f, 1.75f, s.SliderTrack, s.SliderThumb, GUILayout.Height(32f));
+                float newHudScale = GUILayout.HorizontalSlider(currentHudScale, 0.85f, 1.75f, s.SliderTrack, s.SliderThumb, GUILayout.Height(36f));
                 if (Mathf.Abs(newHudScale - currentHudScale) > 0.01f)
                 {
                     PlayerPrefs.SetFloat("HUDScale", newHudScale);
                     PlayerPrefs.Save();
                 }
-                GUILayout.Space(8);
 
-                // Pantalla completa
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(LocalizationManager.Instance.Get("pause_fullscreen"), s.Label, GUILayout.Width(200));
-                isFullscreen = GUILayout.Toggle(isFullscreen, "", s.Toggle);
-                if (Screen.fullScreen != isFullscreen)
+                // 4. Pantalla completa: SOLO en PC (oculto en Android / iOS)
+                if (!isMobile)
                 {
-                    Screen.fullScreen = isFullscreen;
+                    GUILayout.Space(10);
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label(LocalizationManager.Instance.Get("pause_fullscreen"), s.Label, GUILayout.Width(240));
+                    isFullscreen = GUILayout.Toggle(isFullscreen, "", s.Toggle);
+                    if (Screen.fullScreen != isFullscreen)
+                    {
+                        Screen.fullScreen = isFullscreen;
+                    }
+                    GUILayout.EndHorizontal();
                 }
-                GUILayout.EndHorizontal();
             }
             else if (activeSettingsTab == 1)
             {
                 // CALIDAD DE GRÁFICOS
                 GUILayout.Label(LocalizationManager.Instance.Get("pause_graphics_quality"), s.Label);
-                GUILayout.Space(5);
+                GUILayout.Space(6);
                 GUILayout.BeginHorizontal();
-                
-                GUIStyle optionSelectStyle = new GUIStyle(s.OptionSelect);
 
-                string[] qualityLevels = { "BAJO", "MEDIO", "ALTO" };
+                string[] qualityLevels = GetLocalizedQualityLevels();
                 for (int i = 0; i < qualityLevels.Length; i++)
                 {
-                    bool isSelected = selectedQualityIndex == i;
-                    optionSelectStyle.normal.textColor = isSelected ? s.BrandRed : Color.gray;
-                    if (GUILayout.Button(qualityLevels[i], optionSelectStyle, GUILayout.Height(35)))
+                    GUIStyle optStyle = (selectedQualityIndex == i) ? s.OptionSelected : s.OptionSelect;
+                    if (MenuStyles.DrawButton(qualityLevels[i], optStyle, true, GUILayout.Height(42)))
                     {
                         PlayClickSound();
                         selectedQualityIndex = i;
@@ -509,58 +537,67 @@ public class PauseMenuManager : MonoBehaviour
                     }
                 }
                 GUILayout.EndHorizontal();
-                GUILayout.Space(25);
+                GUILayout.Space(24);
 
                 // RESOLUCIÓN (PC vs Móvil)
                 GUILayout.Label(LocalizationManager.Instance.Get("pause_resolution"), s.Label);
-                GUILayout.Space(5);
+                GUILayout.Space(6);
 
-                #if UNITY_ANDROID || UNITY_IOS
-                GUIStyle centeredLabelStyle = new GUIStyle(s.Label);
-                centeredLabelStyle.normal.textColor = Color.gray;
-                GUILayout.Label(LocalizationManager.Instance.GetFormat("pause_native_res", Screen.currentResolution.width, Screen.currentResolution.height), centeredLabelStyle, GUILayout.Height(35));
-                #else
-                if (pcResolutions != null && pcResolutions.Count > 0)
+                if (PlatformUI.IsMobile)
                 {
-                    GUILayout.BeginHorizontal();
-                    
-                    GUIStyle cycleButtonStyle = new GUIStyle(s.SmallButton);
-
-                    if (GUILayout.Button("<", cycleButtonStyle, GUILayout.Width(45), GUILayout.Height(35)))
-                    {
-                        PlayClickSound();
-                        selectedResIndex = (selectedResIndex - 1 + pcResolutions.Count) % pcResolutions.Count;
-                        Resolution targetRes = pcResolutions[selectedResIndex];
-                        Screen.SetResolution(targetRes.width, targetRes.height, isFullscreen);
-                    }
-
-                    GUIStyle resLabelStyle = new GUIStyle(s.Label);
-                    resLabelStyle.alignment = TextAnchor.MiddleCenter;
-                    GUILayout.Label($"{pcResolutions[selectedResIndex].width} x {pcResolutions[selectedResIndex].height}", resLabelStyle, GUILayout.Height(35));
-
-                    if (GUILayout.Button(">", cycleButtonStyle, GUILayout.Width(45), GUILayout.Height(35)))
-                    {
-                        PlayClickSound();
-                        selectedResIndex = (selectedResIndex + 1) % pcResolutions.Count;
-                        Resolution targetRes = pcResolutions[selectedResIndex];
-                        Screen.SetResolution(targetRes.width, targetRes.height, isFullscreen);
-                    }
-                    GUILayout.EndHorizontal();
+                    GUIStyle centeredLabelStyle = new GUIStyle(s.Label);
+                    centeredLabelStyle.normal.textColor = Color.gray;
+                    GUILayout.Label(LocalizationManager.Instance.GetFormat("pause_native_res", Screen.currentResolution.width, Screen.currentResolution.height), centeredLabelStyle, GUILayout.Height(38));
                 }
                 else
                 {
-                    GUILayout.Label($"{Screen.width}x{Screen.height}", s.Label);
-                }
-                #endif
+#if !UNITY_ANDROID && !UNITY_IOS
+                    if (pcResolutions != null && pcResolutions.Count > 0)
+                    {
+                        GUILayout.BeginHorizontal();
+                        
+                        GUIStyle cycleButtonStyle = new GUIStyle(s.SmallButton);
 
-                GUILayout.Space(25);
+                        if (MenuStyles.DrawButton("<", cycleButtonStyle, true, GUILayout.Width(50), GUILayout.Height(40)))
+                        {
+                            PlayClickSound();
+                            selectedResIndex = (selectedResIndex - 1 + pcResolutions.Count) % pcResolutions.Count;
+                            Resolution targetRes = pcResolutions[selectedResIndex];
+                            Screen.SetResolution(targetRes.width, targetRes.height, isFullscreen);
+                        }
+
+                        GUIStyle resLabelStyle = new GUIStyle(s.Label);
+                        resLabelStyle.alignment = TextAnchor.MiddleCenter;
+                        GUILayout.Label($"{pcResolutions[selectedResIndex].width} x {pcResolutions[selectedResIndex].height}", resLabelStyle, GUILayout.Height(40));
+
+                        if (MenuStyles.DrawButton(">", cycleButtonStyle, true, GUILayout.Width(50), GUILayout.Height(40)))
+                        {
+                            PlayClickSound();
+                            selectedResIndex = (selectedResIndex + 1) % pcResolutions.Count;
+                            Resolution targetRes = pcResolutions[selectedResIndex];
+                            Screen.SetResolution(targetRes.width, targetRes.height, isFullscreen);
+                        }
+                        GUILayout.EndHorizontal();
+                    }
+                    else
+                    {
+                        GUILayout.Label($"{Screen.width}x{Screen.height}", s.Label);
+                    }
+#else
+                    GUIStyle centeredLabelStyle = new GUIStyle(s.Label);
+                    centeredLabelStyle.normal.textColor = Color.gray;
+                    GUILayout.Label(LocalizationManager.Instance.GetFormat("pause_native_res", Screen.currentResolution.width, Screen.currentResolution.height), centeredLabelStyle, GUILayout.Height(38));
+#endif
+                }
+
+                GUILayout.Space(24);
 
                 // Botón para calibración dedicada
                 float savedGamma = PlayerPrefs.GetFloat("GammaLevel", 1.0f);
                 string gammaLabel = LocalizationManager.Instance != null 
                     ? LocalizationManager.Instance.GetFormat("pause_adjust_gamma", savedGamma) 
                     : $"CALIBRAR GAMMA ({savedGamma:F1}x)";
-                if (GUILayout.Button(gammaLabel, s.Button, GUILayout.Height(45)))
+                if (MenuStyles.DrawButton(gammaLabel, s.Button, true, GUILayout.Height(48)))
                 {
                     PlayClickSound();
                     tempGamma = savedGamma;
@@ -573,10 +610,11 @@ public class PauseMenuManager : MonoBehaviour
                 DrawPauseControlsTab(s);
             }
 
-            GUILayout.Space(20);
+            GUILayout.FlexibleSpace();
+            GUILayout.Space(12);
 
             // Guardar y Volver
-            if (GUILayout.Button(LocalizationManager.Instance.Get("pause_save_back"), s.Button, GUILayout.Height(65)))
+            if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_save_back"), s.PrimaryButton, true, GUILayout.Height(60)))
             {
                 PlayClickSound();
                 PlayerPrefs.SetFloat("MouseSensitivity", mouseSensitivity);
@@ -588,6 +626,7 @@ public class PauseMenuManager : MonoBehaviour
         }
 
         GUILayout.EndArea();
+        GUI.matrix = oldMat;
     }
 
     // ─── PANTALLA GIGANTE DE CALIBRACIÓN DE BRILLO IN-GAME ────────────────────
@@ -743,6 +782,18 @@ public class PauseMenuManager : MonoBehaviour
         };
     }
 
+    private string[] GetLocalizedQualityLevels()
+    {
+        if (LocalizationManager.Instance == null) return new[] { "BAJO", "MEDIO", "ALTO" };
+        return LocalizationManager.Instance.GetIdiomaActual() switch
+        {
+            LocalizationManager.Idioma.ENGLISH   => new[] { "LOW", "MEDIUM", "HIGH" },
+            LocalizationManager.Idioma.PORTUGUES => new[] { "BAIXO", "MÉDIO", "ALTO" },
+            LocalizationManager.Idioma.РУССКИЙ   => new[] { "НИЗКОЕ", "СРЕДНЕЕ", "ВЫСОКОЕ" },
+            _                                    => new[] { "BAJO", "MEDIO", "ALTO" }
+        };
+    }
+
     private void DrawPauseControlsTab(MenuStyles s)
     {
         // ─── SOPORTE TÁCTIL MÓVIL Y ARRASTRE DE MOUSE PARA SCROLLVIEW ───
@@ -783,31 +834,33 @@ public class PauseMenuManager : MonoBehaviour
         headerStyle.alignment = TextAnchor.MiddleLeft;
         headerStyle.normal.textColor = new Color(0.95f, 0.85f, 0.70f);
 
-        // --- TECLADO Y RATÓN ---
-        string pcHeader = GetLocalized("TECLADO Y RATÓN (PC)", "KEYBOARD & MOUSE (PC)", "TECLADO E MOUSE (PC)", "КЛАВИАТУРА И МЫШЬ (ПК)");
-        GUILayout.Label(pcHeader, headerStyle);
-        GUILayout.Space(6);
+        // Mostrar únicamente los controles de la plataforma activa (Móvil vs PC)
+        if (!PlatformUI.IsMobile)
+        {
+            string pcHeader = GetLocalized("TECLADO Y RATÓN (PC)", "KEYBOARD & MOUSE (PC)", "TECLADO E MOUSE (PC)", "КЛАВИАТУРА И МЫШЬ (ПК)");
+            GUILayout.Label(pcHeader, headerStyle);
+            GUILayout.Space(6);
 
-        DrawPauseControlRow(s, "W / A / S / D", GetLocalized("Moverse / Caminar", "Move / Walk", "Mover-se / Andar", "Движение / Ходьба"));
-        DrawPauseControlRow(s, GetLocalized("Shift (Mantener)", "Shift (Hold)", "Shift (Segurar)", "Shift (Удерживать)"), GetLocalized("Correr / Sprint", "Sprint / Run", "Correr / Sprint", "Бег / Спринт"));
-        DrawPauseControlRow(s, GetLocalized("E / Clic Izq.", "E / Left Click", "E / Clique Esq.", "E / ЛКМ"), GetLocalized("Interactuar / Recoger notas / Usar máquinas", "Interact / Pick Up / Use machines", "Interagir / Pegar notas / Usar máquinas", "Взаимодействие / Взять / Использовать"));
-        DrawPauseControlRow(s, "F", GetLocalized("Encender / Apagar Linterna", "Flashlight (Toggle)", "Ligar / Desligar Lanterna", "Фонарик (Вкл/Выкл)"));
-        DrawPauseControlRow(s, "M", GetLocalized("Abrir Mapa directamente", "Open Map directly", "Abrir Mapa diretamente", "Открыть карту"));
-        DrawPauseControlRow(s, "Tab / N", GetLocalized("Abrir Libreta (Claves, Mapa, Registros)", "Open Notepad (Notes, Map, Lore)", "Abrir Caderno (Notas, Mapa, Lore)", "Блокнот (Коды, Карта, Заметки)"));
-        DrawPauseControlRow(s, "ESC", GetLocalized("Pausar / Cerrar menús", "Pause Menu / Close UI", "Pausa / Fechar UI", "Меню паузы / Закрыть меню"));
+            DrawPauseControlRow(s, "W / A / S / D", GetLocalized("Moverse / Caminar", "Move / Walk", "Mover-se / Andar", "Движение / Ходьба"));
+            DrawPauseControlRow(s, GetLocalized("Shift (Mantener)", "Shift (Hold)", "Shift (Segurar)", "Shift (Удерживать)"), GetLocalized("Correr / Sprint", "Sprint / Run", "Correr / Sprint", "Бег / Спринт"));
+            DrawPauseControlRow(s, GetLocalized("E / Clic Izq.", "E / Left Click", "E / Clique Esq.", "E / ЛКМ"), GetLocalized("Interactuar / Recoger notas / Usar máquinas", "Interact / Pick Up / Use machines", "Interagir / Pegar notas / Usar máquinas", "Взаимодействие / Взять / Использовать"));
+            DrawPauseControlRow(s, "F", GetLocalized("Encender / Apagar Linterna", "Flashlight (Toggle)", "Ligar / Desligar Lanterna", "Фонарик (Вкл/Выкл)"));
+            DrawPauseControlRow(s, "M", GetLocalized("Abrir Mapa directamente", "Open Map directly", "Abrir Mapa diretamente", "Открыть карту"));
+            DrawPauseControlRow(s, "Tab / N", GetLocalized("Abrir Libreta (Claves, Mapa, Registros)", "Open Notepad (Notes, Map, Lore)", "Abrir Caderno (Notas, Mapa, Lore)", "Блокнот (Коды, Карта, Заметки)"));
+            DrawPauseControlRow(s, "ESC", GetLocalized("Pausar / Cerrar menús", "Pause Menu / Close UI", "Pausa / Fechar UI", "Меню паузы / Закрыть меню"));
+        }
+        else
+        {
+            string touchHeader = GetLocalized("CONTROLES TÁCTILES", "TOUCH CONTROLS", "CONTROLES DE TOQUE", "СЕНСОРНОЕ УПРАВЛЕНИЕ");
+            GUILayout.Label(touchHeader, headerStyle);
+            GUILayout.Space(6);
 
-        GUILayout.Space(14);
-
-        // --- CONTROLES TÁCTILES ---
-        string touchHeader = GetLocalized("CONTROLES TÁCTILES (MÓVIL)", "TOUCH CONTROLS (MOBILE)", "CONTROLES DE TOQUE (MOBILE)", "СЕНСОРНОЕ УПРАВЛЕНИЕ (ТЕЛЕФОН)");
-        GUILayout.Label(touchHeader, headerStyle);
-        GUILayout.Space(6);
-
-        DrawPauseControlRow(s, GetLocalized("Joystick Izquierdo", "Left Joystick", "Joystick Esquerdo", "Левый джойстик"), GetLocalized("Mover al personaje", "Move character", "Mover o personaje", "Передвижение персонажа"));
-        DrawPauseControlRow(s, GetLocalized("Deslizar Pantalla", "Touch & Drag", "Arrastar na Tela", "Проведение по экрану"), GetLocalized("Rotar cámara / Mirar", "Look around / Aim", "Olhar ao redor / Mirar", "Обзор камеры / Прицел"));
-        DrawPauseControlRow(s, GetLocalized("Botón 'Uso'", "'Use' Button", "Botão 'Uso'", "Кнопка 'Использование'"), GetLocalized("Interactuar con puertas, objetos y generadores", "Interact with doors, items & generators", "Interagir com portas, itens e geradores", "Взаимодействие с дверьми и предметами"));
-        DrawPauseControlRow(s, GetLocalized("Botón 'Luz'", "'Light' Button", "Botão 'Luz'", "Кнопка 'Свет'"), GetLocalized("Alternar Linterna", "Toggle Flashlight", "Alternar Lanterna", "Включить / Выключить фонарик"));
-        DrawPauseControlRow(s, GetLocalized("Botón 'Correr'", "'Sprint' Button", "Botão 'Correr'", "Кнопка 'Бег'"), GetLocalized("Activar sprint / Correr", "Toggle Sprint / Run", "Ativar sprint / Correr", "Бег / Ускорение"));
+            DrawPauseControlRow(s, GetLocalized("Joystick Izquierdo", "Left Joystick", "Joystick Esquerdo", "Левый джойстик"), GetLocalized("Mover al personaje", "Move character", "Mover o personagem", "Передвижение персонажа"));
+            DrawPauseControlRow(s, GetLocalized("Deslizar Pantalla", "Touch & Drag", "Arrastar na Tela", "Проведение по экрану"), GetLocalized("Rotar cámara / Mirar", "Look around / Aim", "Olhar ao redor / Mirar", "Обзор камеры / Прицел"));
+            DrawPauseControlRow(s, GetLocalized("Botón Mano / Uso", "Hand / Use Button", "Botão Mão / Uso", "Кнопка 'Использование'"), GetLocalized("Interactuar con puertas, objetos y generadores", "Interact with doors, items & generators", "Interagir com portas, itens e geradores", "Взаимодействие с дверьми и предметами"));
+            DrawPauseControlRow(s, GetLocalized("Botón Linterna / Luz", "Flashlight Button", "Botão Lanterna", "Кнопка 'Фонарик'"), GetLocalized("Alternar Linterna", "Toggle Flashlight", "Alternar Lanterna", "Включить / Выключить фонарик"));
+            DrawPauseControlRow(s, GetLocalized("Botón Correr", "Sprint Button", "Botão Correr", "Кнопка 'Бег'"), GetLocalized("Activar sprint / Correr", "Toggle Sprint / Run", "Ativar sprint / Correr", "Бег / Ускорение"));
+        }
 
         GUILayout.EndScrollView();
     }

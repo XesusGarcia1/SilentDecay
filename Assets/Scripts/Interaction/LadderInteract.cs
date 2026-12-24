@@ -162,46 +162,17 @@ public class LadderInteract : MonoBehaviour
         if (!playerInZone) return;
         if (!isBroken || isFullyRepaired) return;
 
-        GUIStyle style = new GUIStyle();
-        style.fontSize = 20;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
-
-        Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
-
         bool hasAnyPart = LadderPartItem.collectedParts.Count > 0;
-        string message;
-
         if (hasAnyPart)
         {
-            // Puede reparar
-            GUI.color = new Color(0f, 0.15f, 0.05f, 0.8f);
-            GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            message = "[E] Instalar Pieza (" + installedParts + "/" + totalParts + ")";
-
-            style.normal.textColor = Color.black;
-            GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), message, style);
-
-            style.normal.textColor = new Color(0.3f, 1f, 0.4f);
-            GUI.Label(rect, message, style);
+            string message = "[E] Instalar Pieza (" + installedParts + "/" + totalParts + ")";
+            InteractionPromptUI.DrawPrompt(message, new Color(0.3f, 1f, 0.4f), showActionBadge: true);
         }
         else
         {
-            // No puede reparar
-            GUI.color = new Color(0.2f, 0f, 0f, 0.8f);
-            GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
             int remaining = totalParts - installedParts;
-            message = "Escalera Rota - Necesitas " + remaining + " pieza(s)";
-
-            style.normal.textColor = Color.black;
-            GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), message, style);
-
-            style.normal.textColor = new Color(1f, 0.4f, 0.3f);
-            GUI.Label(rect, message, style);
+            string message = "Escalera Rota - Necesitas " + remaining + " pieza(s)";
+            InteractionPromptUI.DrawPrompt(message, new Color(1f, 0.4f, 0.3f), showActionBadge: false);
         }
     }
 }
