@@ -749,9 +749,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
 
         victoryStep = 1;
         // Guardar progreso: Nivel 2 completado, desbloquea Nivel 3 (Depósito Industrial)
-        PlayerPrefs.SetInt("Campaign_TunnelsCompleted", 1);
-        PlayerPrefs.SetInt("Campaign_HospitalTunnelsCompleted", 1); // compatibilidad
-        PlayerPrefs.Save();
+        SaveManager.MarkTunnelsCompleted();
         Debug.Log("[TunnelsFixedMapLogic] 🏆 ¡Nivel 2 (Túneles) completado! Nivel 3 (Depósito Industrial) desbloqueado.");
 
         yield return StartCoroutine(FadeVictoryStepText(4.2f));
@@ -915,7 +913,18 @@ public class TunnelsFixedMapLogic : MonoBehaviour
             float dist = Vector3.Distance(activeConsoleObj.transform.position, Camera.main.transform.position);
             if (dist <= 3.5f && InteractionFocusManager.IsFocused(activeConsoleObj, 3.5f))
             {
-                DrawPrompt("[E]  Presurizar Consola de Bombeo");
+                string consolePrompt = "[E] Presurizar Consola de Bombeo";
+                if (LocalizationManager.Instance != null)
+                {
+                    consolePrompt = LocalizationManager.Instance.GetIdiomaActual() switch
+                    {
+                        LocalizationManager.Idioma.ENGLISH   => "[E] Pressurize Pump Console",
+                        LocalizationManager.Idioma.PORTUGUES => "[E] Pressurizar Console de Bombeamento",
+                        LocalizationManager.Idioma.РУССКИЙ   => "[E] Запустить насосную консоль",
+                        _                                    => "[E] Presurizar Consola de Bombeo"
+                    };
+                }
+                DrawPrompt(consolePrompt);
             }
         }
         else if (escapeState == EscapeState.Ready && activeHatchObj != null)
@@ -925,7 +934,18 @@ public class TunnelsFixedMapLogic : MonoBehaviour
             float distExit = Vector3.Distance(new Vector3(playerPos.x, 0f, playerPos.z), new Vector3(exitPos.x, 0f, exitPos.z));
             if (distExit < 4.2f)
             {
-                DrawPrompt("MANTÉN [E] PARA ESCAPAR", interactionTimer / 2f);
+                string holdPrompt = PlatformUI.IsMobile ? "MANTÉN PARA ESCAPAR" : "MANTÉN [E] PARA ESCAPAR";
+                if (LocalizationManager.Instance != null)
+                {
+                    holdPrompt = LocalizationManager.Instance.GetIdiomaActual() switch
+                    {
+                        LocalizationManager.Idioma.ENGLISH   => PlatformUI.IsMobile ? "HOLD TO ESCAPE" : "HOLD [E] TO ESCAPE",
+                        LocalizationManager.Idioma.PORTUGUES => PlatformUI.IsMobile ? "SEGURE PARA ESCAPAR" : "SEGURE [E] PARA ESCAPAR",
+                        LocalizationManager.Idioma.РУССКИЙ   => PlatformUI.IsMobile ? "УДЕРЖИВАЙТЕ ДЛЯ ПОБЕГА" : "УДЕРЖИВАЙТЕ [E] ДЛЯ ПОБЕГА",
+                        _                                    => PlatformUI.IsMobile ? "MANTÉN PARA ESCAPAR" : "MANTÉN [E] PARA ESCAPAR"
+                    };
+                }
+                DrawPrompt(holdPrompt, interactionTimer / 2f);
             }
         }
 
@@ -1080,41 +1100,8 @@ public class TunnelsFixedMapLogic : MonoBehaviour
 
     private void DrawPrompt(string text, float progress = -1f)
     {
-        GUIStyle style = new GUIStyle();
-        style.fontSize = 22;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
-
-        Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
-
-        GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-        GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        style.normal.textColor = Color.black;
-        GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), text, style);
-
-        style.normal.textColor = new Color(0.3f, 0.85f, 1f);
-        GUI.Label(rect, text, style);
-
-        // Si hay progreso de interacción, dibujar una pequeña barra debajo del prompt
-        if (progress >= 0f)
-        {
-            float barW = 300f;
-            float barH = 10f;
-            float barX = Screen.width / 2 - barW / 2;
-            float barY = rect.y + rect.height + 8f;
-
-            // Fondo de la barra
-            GUI.color = new Color(0.1f, 0.1f, 0.15f, 0.8f);
-            GUI.DrawTexture(new Rect(barX, barY, barW, barH), Texture2D.whiteTexture);
-
-            // Progreso relleno (Dorado/Amarillo)
-            GUI.color = new Color(1f, 0.85f, 0.2f, 0.95f);
-            GUI.DrawTexture(new Rect(barX, barY, barW * progress, barH), Texture2D.whiteTexture);
-
-            GUI.color = Color.white;
-        }
+        Color accent = progress >= 0f ? new Color(1f, 0.88f, 0.25f) : new Color(0.35f, 0.85f, 1f);
+        InteractionPromptUI.DrawPrompt(text, accent, showActionBadge: true, yOffsetFromBottom: 120f, holdProgress: progress);
     }
 
     private Texture2D MakeTex(int width, int height, Color col)

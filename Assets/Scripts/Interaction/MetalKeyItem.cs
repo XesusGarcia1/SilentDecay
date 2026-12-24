@@ -131,21 +131,9 @@ public class MetalKeyItem : MonoBehaviour
         bool isTarget = playerNear && InteractionFocusManager.IsFocused(gameObject, interactDistance);
         if (!isTarget) return;
 
-        GUIStyle style = new GUIStyle();
-        style.fontSize = 22;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
-
-        Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
-
-        GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-        GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        style.normal.textColor = Color.black;
-        GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), LocalizationManager.Instance.Get("interact_metal_key"), style);
-
-        style.normal.textColor = new Color(0.9f, 0.8f, 0.1f);
-        GUI.Label(rect, LocalizationManager.Instance.Get("interact_metal_key"), style);
+        string prompt = LocalizationManager.Instance != null
+            ? LocalizationManager.Instance.Get("interact_metal_key")
+            : "[E] Recoger Llave";
+        InteractionPromptUI.DrawPrompt(prompt, new Color(0.95f, 0.85f, 0.2f));
     }
 }

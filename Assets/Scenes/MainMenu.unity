@@ -1789,6 +1789,7 @@ MonoBehaviour:
   resetCampaignProgress: 0
   isDemoBuild: 0
   fullGameStoreURL: https://xevorastudio.itch.io/silent-decay
+  simulateMobileInEditor: 0
   testModeEnableAll: 0
   testStartWithKeycard: 0
   testBypassKeycard: 0

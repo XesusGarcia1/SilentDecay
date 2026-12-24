@@ -158,23 +158,10 @@ public class BatteryItem : MonoBehaviour
             if (!inDrawer.isOpen) return; // Si el cajón está CERRADO, jamás mostrar prompt
         }
 
-        GUIStyle style = new GUIStyle();
-        style.fontSize = 22;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
-
-        float posY = Screen.height - 120;
-        Rect rect = new Rect(Screen.width / 2 - 260, posY, 520, 50);
-
-        GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-        GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        style.normal.textColor = Color.black;
-        GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), LocalizationManager.Instance.Get("interact_battery"), style);
-
-        style.normal.textColor = new Color(0.1f, 0.85f, 0.1f);
-        GUI.Label(rect, LocalizationManager.Instance.Get("interact_battery"), style);
+        string prompt = LocalizationManager.Instance != null
+            ? LocalizationManager.Instance.Get("interact_battery")
+            : "[E] Recoger Pila de Repuesto";
+        InteractionPromptUI.DrawPrompt(prompt, new Color(0.25f, 0.92f, 0.35f));
     }
 }
 

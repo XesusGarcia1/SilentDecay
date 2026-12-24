@@ -72,6 +72,7 @@ public class GameEndingManager : MonoBehaviour
     {
         if (isEndingTriggered) return;
         isEndingTriggered = true;
+        SaveManager.MarkDepotCompleted();
 
         if (Instance != null)
         {

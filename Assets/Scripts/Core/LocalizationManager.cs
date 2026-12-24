@@ -56,7 +56,28 @@ public class LocalizationManager : MonoBehaviour
 
     private void CargarIdiomaGuardado()
     {
-        string saved = PlayerPrefs.GetString("JuegoIdioma", "ES");
+        if (!PlayerPrefs.HasKey("JuegoIdioma"))
+        {
+            // Auto-detectar idioma del dispositivo en el primer inicio
+            switch (Application.systemLanguage)
+            {
+                case SystemLanguage.Spanish:
+                    idiomaActual = Idioma.ESPAÑOL;
+                    break;
+                case SystemLanguage.Portuguese:
+                    idiomaActual = Idioma.PORTUGUES;
+                    break;
+                case SystemLanguage.Russian:
+                    idiomaActual = Idioma.РУССКИЙ;
+                    break;
+                default:
+                    idiomaActual = Idioma.ENGLISH;
+                    break;
+            }
+            return;
+        }
+
+        string saved = PlayerPrefs.GetString("JuegoIdioma", "EN");
         if (saved == "EN") idiomaActual = Idioma.ENGLISH;
         else if (saved == "PT") idiomaActual = Idioma.PORTUGUES;
         else if (saved == "RU") idiomaActual = Idioma.РУССКИЙ;
@@ -150,13 +171,32 @@ public class LocalizationManager : MonoBehaviour
             {
                 // Limpiar BOM y comillas
                 string key = columnas[0].Trim('\uFEFF', '\"', ' ');
-                string es = columnas[1].Trim('\"').Replace("\\n", "\n");
-                string en = columnas[2].Trim('\"').Replace("\\n", "\n");
-                string pt = columnas[3].Trim('\"').Replace("\\n", "\n");
-                string ru = columnas[4].Trim('\"').Replace("\\n", "\n");
+                string es = CleanCsvField(columnas[1]);
+                string en = CleanCsvField(columnas[2]);
+                string pt = CleanCsvField(columnas[3]);
+                string ru = CleanCsvField(columnas[4]);
 
                 Add(key, es, en, pt, ru);
             }
         }
+    }
+
+    private static string CleanCsvField(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return "";
+
+        string s = raw.Trim();
+        if (s.Length >= 2 && s[0] == '\"' && s[s.Length - 1] == '\"')
+        {
+            s = s.Substring(1, s.Length - 2);
+        }
+
+        // Desescapar comillas rotas (\"" y \") y comillas estándar CSV ("") además de saltos de línea
+        s = s.Replace("\\\"\\\"", "\"")
+             .Replace("\\\"", "\"")
+             .Replace("\"\"", "\"")
+             .Replace("\\n", "\n");
+
+        return s;
     }
 }

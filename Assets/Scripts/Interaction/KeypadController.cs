@@ -20,6 +20,9 @@ public class KeypadController : MonoBehaviour
     public Renderer ledRedRenderer;    // LED rojo de la malla 3D
     public Renderer ledGreenRenderer;  // LED verde de la malla 3D
 
+    public static KeypadController ActiveOpenKeypad { get; private set; }
+    public static bool AnyKeypadOpen => ActiveOpenKeypad != null && ActiveOpenKeypad.isOpened;
+
     private Transform player;
     private bool playerNear = false;
     public bool isOpened = false;
@@ -27,6 +30,23 @@ public class KeypadController : MonoBehaviour
     private string currentInput = "";
     private AudioSource audioSource;
     private int openedFrame = -1;
+    private float lastClosedTime = -10f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        ActiveOpenKeypad = null;
+    }
+
+    private void OnDisable()
+    {
+        if (ActiveOpenKeypad == this) ActiveOpenKeypad = null;
+    }
+
+    private void OnDestroy()
+    {
+        if (ActiveOpenKeypad == this) ActiveOpenKeypad = null;
+    }
 
     void Start()
     {
@@ -114,8 +134,9 @@ public class KeypadController : MonoBehaviour
             playerNear = false;
         }
 
-        if (playerNear && MobileInput.GetKeyDown(KeyCode.E) && !isOpened)
+        if (playerNear && MobileInput.GetKeyDown(KeyCode.E) && !isOpened && Time.unscaledTime >= lastClosedTime + 0.35f)
         {
+            MobileInput.ePressedDown = false;
             OpenKeypad();
         }
 
@@ -144,9 +165,10 @@ public class KeypadController : MonoBehaviour
     public Rect GetScaledBoxRect()
     {
         float scale = PlayerPrefs.GetFloat("HUDScale", 1.25f);
-        #if UNITY_ANDROID || UNITY_IOS
-        scale *= 1.25f;
-        #endif
+        if (PlatformUI.IsMobile)
+        {
+            scale *= 1.25f;
+        }
         float maxAllowedScale = (Screen.height * 0.78f) / 460f;
         scale = Mathf.Min(scale, maxAllowedScale);
 
@@ -155,11 +177,14 @@ public class KeypadController : MonoBehaviour
         return new Rect(Screen.width / 2f - w / 2f, Screen.height / 2f - h / 2f, w, h);
     }
 
-    void OpenKeypad()
+    public void OpenKeypad()
     {
         isOpened = true;
+        ActiveOpenKeypad = this;
         openedFrame = Time.frameCount;
         currentInput = "";
+        MobileInput.ePressedDown = false;
+        MobileInput.ePressed = false;
         
         if (screenText != null)
         {
@@ -167,17 +192,36 @@ public class KeypadController : MonoBehaviour
             screenText.color = new Color(0.05f, 0.12f, 0.15f); // Negro azulado
         }
 
-        // Bloquear movimiento de jugador
-        var controller = player.GetComponent<StarterAssets.FirstPersonController>();
-        if (controller != null) controller.enabled = false;
+        // Bloquear movimiento y rotación de cámara del jugador
+        if (player != null)
+        {
+            var controller = player.GetComponent<StarterAssets.FirstPersonController>();
+            if (controller != null) controller.enabled = false;
+
+            var playerInputs = player.GetComponent<StarterAssets.StarterAssetsInputs>();
+            if (playerInputs != null)
+            {
+                playerInputs.cursorLocked = false;
+                playerInputs.cursorInputForLook = false;
+                playerInputs.look = Vector2.zero;
+            }
+        }
 
         // Liberar cursor de forma segura para plataformas
         MobileInput.SetCursorState(false);
     }
 
-    void CloseKeypad()
+    public void CloseKeypad()
     {
         isOpened = false;
+        if (ActiveOpenKeypad == this) ActiveOpenKeypad = null;
+        lastClosedTime = Time.unscaledTime;
+
+        // Consumir cualquier entrada residual para evitar reapertura inmediata en el siguiente frame
+        MobileInput.ePressedDown = false;
+        MobileInput.ePressed = false;
+        GUIUtility.hotControl = 0;
+        GUIUtility.keyboardControl = 0;
 
         if (screenText != null && !isUnlocked)
         {
@@ -185,9 +229,19 @@ public class KeypadController : MonoBehaviour
             screenText.color = new Color(0.05f, 0.12f, 0.15f); // Negro azulado
         }
 
-        // Desbloquear movimiento del jugador
-        var controller = player.GetComponent<StarterAssets.FirstPersonController>();
-        if (controller != null) controller.enabled = true;
+        // Desbloquear movimiento y cámara del jugador
+        if (player != null)
+        {
+            var controller = player.GetComponent<StarterAssets.FirstPersonController>();
+            if (controller != null) controller.enabled = true;
+
+            var playerInputs = player.GetComponent<StarterAssets.StarterAssetsInputs>();
+            if (playerInputs != null)
+            {
+                playerInputs.cursorLocked = true;
+                playerInputs.cursorInputForLook = true;
+            }
+        }
 
         // Bloquear cursor de nuevo de forma segura
         MobileInput.SetCursorState(true);
@@ -283,29 +337,31 @@ public class KeypadController : MonoBehaviour
         // 1. Mostrar prompt flotante de interacción si está cerca
         if (playerNear && !isOpened)
         {
-            GUIStyle promptStyle = new GUIStyle();
-            promptStyle.fontSize = 22;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.fontStyle = FontStyle.Bold;
-            promptStyle.normal.textColor = new Color(0.3f, 0.75f, 1f);
-
-            Rect promptRect = new Rect(Screen.width / 2 - 250, Screen.height - 120, 500, 40);
-            GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-            GUI.DrawTexture(new Rect(promptRect.x - 10, promptRect.y - 5, promptRect.width + 20, promptRect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            GUI.Label(promptRect, "[E]  Ingresar Código de Seguridad", promptStyle);
+            string prompt = "[E] Ingresar Código de Seguridad";
+            if (LocalizationManager.Instance != null)
+            {
+                prompt = LocalizationManager.Instance.GetIdiomaActual() switch
+                {
+                    LocalizationManager.Idioma.ENGLISH   => "[E] Enter Security Code",
+                    LocalizationManager.Idioma.PORTUGUES => "[E] Inserir Código de Segurança",
+                    LocalizationManager.Idioma.РУССКИЙ   => "[E] Ввести код безопасности",
+                    _                                    => "[E] Ingresar Código de Seguridad"
+                };
+            }
+            InteractionPromptUI.DrawPrompt(prompt, new Color(0.35f, 0.8f, 1f));
         }
 
         // 2. Dibujar la Interfaz del Teclado Numérico si está abierto
         if (isOpened)
         {
+            GUI.depth = -50; // Siempre por encima de banners del tutorial y HUD normal
             EnsureTexturesCreated();
 
             float scale = PlayerPrefs.GetFloat("HUDScale", 1.25f);
-            #if UNITY_ANDROID || UNITY_IOS
-            scale *= 1.25f;
-            #endif
+            if (PlatformUI.IsMobile)
+            {
+                scale *= 1.25f;
+            }
             float maxAllowedScale = (Screen.height * 0.78f) / 460f;
             scale = Mathf.Min(scale, maxAllowedScale);
 
@@ -388,24 +444,37 @@ public class KeypadController : MonoBehaviour
                 bStyle.normal.textColor = textColor;
                 if (targetTex != null) bStyle.normal.background = targetTex;
 
-                if (GUI.Button(btnRect, buttons[i], bStyle))
+                if (DrawKeypadButton(btnRect, buttons[i], bStyle))
                 {
                     OnButtonPressed(buttons[i]);
                 }
             }
 
-            // Botón Salir / Cerrar inferior
-            Rect closeRect = new Rect(boxRect.x + (boxRect.width - 130) / 2, boxRect.y + boxRect.height - 45, 130, 32);
+            // Botón Salir / Cerrar inferior (localizado y fiable al primer toque)
+            Rect closeRect = new Rect(boxRect.x + (boxRect.width - 140) / 2, boxRect.y + boxRect.height - 46, 140, 34);
 
             GUIStyle cStyle = new GUIStyle(GUI.skin.button);
             cStyle.fontSize = 14;
             cStyle.fontStyle = FontStyle.Bold;
             cStyle.alignment = TextAnchor.MiddleCenter;
-            cStyle.normal.textColor = new Color(0.80f, 0.82f, 0.85f);
+            cStyle.normal.textColor = new Color(0.85f, 0.87f, 0.90f);
             if (btnCloseTex != null) cStyle.normal.background = btnCloseTex;
 
-            if (GUI.Button(closeRect, "CANCELAR", cStyle))
+            string cancelText = "CANCELAR";
+            if (LocalizationManager.Instance != null)
             {
+                cancelText = LocalizationManager.Instance.GetIdiomaActual() switch
+                {
+                    LocalizationManager.Idioma.ENGLISH   => "CANCEL",
+                    LocalizationManager.Idioma.PORTUGUES => "CANCELAR",
+                    LocalizationManager.Idioma.РУССКИЙ   => "ОТМЕНА",
+                    _                                    => "CANCELAR"
+                };
+            }
+
+            if (DrawKeypadButton(closeRect, cancelText, cStyle))
+            {
+                PlaySound(keySound, 0.5f);
                 CloseKeypad();
             }
 
@@ -435,6 +504,22 @@ public class KeypadController : MonoBehaviour
                 CloseKeypad();
             }
         }
+    }
+
+    private bool DrawKeypadButton(Rect rect, string label, GUIStyle style)
+    {
+        if (PlatformUI.IsMobile &&
+            Event.current.type == EventType.MouseDown &&
+            Event.current.button == 0 &&
+            rect.Contains(Event.current.mousePosition))
+        {
+            Event.current.Use();
+            GUIUtility.hotControl = 0;
+            GUIUtility.keyboardControl = 0;
+            return true;
+        }
+
+        return GUI.Button(rect, label, style);
     }
 
     void OnButtonPressed(string value)

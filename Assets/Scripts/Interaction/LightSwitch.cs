@@ -154,18 +154,18 @@ public class LightSwitch : MonoBehaviour
     {
         if (playerNear && !isUIActive())
         {
-            GUIStyle promptStyle = new GUIStyle();
-            promptStyle.fontSize = 20;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.fontStyle = FontStyle.Bold;
-            promptStyle.normal.textColor = Color.white;
-
-            Rect promptRect = new Rect(Screen.width / 2 - 200, Screen.height - 120, 400, 40);
-            GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-            GUI.DrawTexture(new Rect(promptRect.x - 10, promptRect.y - 5, promptRect.width + 20, promptRect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            GUI.Label(promptRect, "[E] Encender / Apagar Luz", promptStyle);
+            string prompt = "[E] Encender / Apagar Luz";
+            if (LocalizationManager.Instance != null)
+            {
+                prompt = LocalizationManager.Instance.GetIdiomaActual() switch
+                {
+                    LocalizationManager.Idioma.ENGLISH   => "[E] Toggle Light Switch",
+                    LocalizationManager.Idioma.PORTUGUES => "[E] Ligar / Desligar Luz",
+                    LocalizationManager.Idioma.РУССКИЙ   => "[E] Вкл / Выкл свет",
+                    _                                    => "[E] Encender / Apagar Luz"
+                };
+            }
+            InteractionPromptUI.DrawPrompt(prompt, Color.white);
         }
     }
 

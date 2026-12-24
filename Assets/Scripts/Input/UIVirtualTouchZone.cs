@@ -31,7 +31,12 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
     // Variables para la detección de Tap (interacción en móviles)
     private float pressTime;
     private Vector2 pressPos;
+    private bool pointerStartedOverModal = false;
     private static bool isSprintActive = false;
+    private UnityEngine.UI.Image interactBtnBgImage;
+    private bool isInteractPressed = false;
+    private readonly Color mobileDarkBgColor = new Color(0.08f, 0.08f, 0.08f, 0.45f);
+    private readonly Color mobileActiveColor = new Color(0.45f, 0.06f, 0.06f, 0.65f);
 
     void Start()
     {
@@ -284,6 +289,7 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
 
             // Estilizar el botón con el color de fondo inicial (gris oscuro)
             UnityEngine.UI.Image interactImg = interactBtnObj.GetComponent<UnityEngine.UI.Image>();
+            interactBtnBgImage = interactImg;
             if (interactImg != null)
             {
                 interactImg.color = darkBgColor;
@@ -302,6 +308,7 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
             var pointerDown = new UnityEngine.EventSystems.EventTrigger.Entry();
             pointerDown.eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown;
             pointerDown.callback.AddListener((data) => {
+                isInteractPressed = true;
                 MobileInput.ePressed = true;
                 MobileInput.ePressedDown = true;
                 MobileInput.lastFrameEPressed = Time.frameCount;
@@ -315,6 +322,7 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
             var pointerUp = new UnityEngine.EventSystems.EventTrigger.Entry();
             pointerUp.eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp;
             pointerUp.callback.AddListener((data) => {
+                isInteractPressed = false;
                 MobileInput.ePressed = false;
                 
                 UnityEngine.UI.Image img = interactBtnObj.GetComponent<UnityEngine.UI.Image>();
@@ -369,8 +377,26 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
         }
     }
 
+    private bool IsModalUIOpen()
+    {
+        if (Time.timeScale == 0f) return true;
+        if (KeypadController.AnyKeypadOpen) return true;
+        if (NotepadUIManager.IsOpen) return true;
+        if (GuideMapUI.isOpen) return true;
+        if (PauseMenuManager.Instance != null && PauseMenuManager.Instance.IsGamePaused) return true;
+        return false;
+    }
+
     public void OnPointerDown(PointerEventData eventData)
     {
+        pointerStartedOverModal = IsModalUIOpen();
+        if (pointerStartedOverModal)
+        {
+            isDragging = false;
+            currentDelta = Vector2.zero;
+            return;
+        }
+
         isDragging = true;
         // Registrar la posición inicial de pantalla del toque
         lastPointerPosition = eventData.position;
@@ -391,6 +417,13 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (pointerStartedOverModal || IsModalUIOpen())
+        {
+            currentDelta = Vector2.zero;
+            OutputPointerEventValue(Vector2.zero);
+            return;
+        }
+
         // Calcular el delta real de movimiento de pantalla respecto al frame anterior
         Vector2 delta = eventData.position - lastPointerPosition;
         lastPointerPosition = eventData.position;
@@ -422,6 +455,13 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
             UpdateHandleRectPosition(Vector2.zero);
         }
 
+        // NUNCA disparar interacción fantasma [E] si el toque empezó o terminó sobre una UI modal (Keypad, Libreta, Pausa, Guía)
+        if (pointerStartedOverModal || IsModalUIOpen())
+        {
+            pointerStartedOverModal = false;
+            return;
+        }
+
         // Detectar si fue un tap rápido y estático (menos de 0.22 segundos y moviendo el dedo menos de 15 píxeles)
         float duration = Time.time - pressTime;
         float distance = Vector2.Distance(eventData.position, pressPos);
@@ -451,6 +491,20 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
         {
             OutputPointerEventValue(currentDelta);
             currentDelta = Vector2.zero;
+        }
+
+        // Resaltar suavemente el botón táctil de Mano/Uso cuando hay un objeto interactuable en mira
+        if (interactBtnBgImage != null && !isInteractPressed)
+        {
+            if (InteractionPromptUI.HasActivePrompt)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.5f);
+                interactBtnBgImage.color = Color.Lerp(new Color(0.28f, 0.06f, 0.06f, 0.62f), mobileActiveColor, pulse);
+            }
+            else
+            {
+                interactBtnBgImage.color = mobileDarkBgColor;
+            }
         }
     }
 
@@ -562,9 +616,11 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
                 Debug.LogWarning("[HandIcon] Error procesando textura: " + ex.Message);
             }
         }
-        else
+        // Fallback coherente con InteractionPromptUI: genera el mismo icono nítido de mano
+        Texture2D procHand = InteractionPromptUI.GetHandIconTexture();
+        if (procHand != null)
         {
-            Debug.LogWarning("[HandIcon] No se encontró 'hand_icon' en Resources.");
+            return Sprite.Create(procHand, new Rect(0f, 0f, procHand.width, procHand.height), new Vector2(0.5f, 0.5f));
         }
         return null;
     }

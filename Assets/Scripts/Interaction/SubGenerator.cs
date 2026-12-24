@@ -155,24 +155,11 @@ public class SubGenerator : MonoBehaviour
 
         if (playerNear && !isOn)
         {
-            GUIStyle pStyle = new GUIStyle();
-            pStyle.fontSize = 22;
-            pStyle.alignment = TextAnchor.MiddleCenter;
-            pStyle.fontStyle = FontStyle.Bold;
+            string promptText = LocalizationManager.Instance != null
+                ? LocalizationManager.Instance.GetFormat("interact_subgen", generatorName)
+                : $"[E] Encender Subgenerador {generatorName}";
 
-            Rect pRect = new Rect(Screen.width / 2 - 240, Screen.height - 120, 480, 50);
-
-            GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-            GUI.DrawTexture(new Rect(pRect.x - 10, pRect.y - 5, pRect.width + 20, pRect.height + 10), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            string promptText = $"[E]  Encender Subgenerador {generatorName}";
-
-            pStyle.normal.textColor = Color.black;
-            GUI.Label(new Rect(pRect.x + 2, pRect.y + 2, pRect.width, pRect.height), promptText, pStyle);
-
-            pStyle.normal.textColor = new Color(1f, 0.85f, 0.2f);
-            GUI.Label(pRect, promptText, pStyle);
+            InteractionPromptUI.DrawPrompt(promptText, new Color(1f, 0.85f, 0.25f));
         }
     }
 

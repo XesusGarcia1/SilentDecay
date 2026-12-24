@@ -288,7 +288,19 @@ public class GuideMapUI : MonoBehaviour
             float btnH = 42f;
             Rect closeRect = new Rect((Screen.width - btnW) / 2f, mapY + mapH + 12f, btnW, btnH);
 
-            if (GUI.Button(closeRect, "[ ESC / E / TAP ]  CERRAR GUÍA", closeBtnStyle))
+            string closeLabel = PlatformUI.IsMobile ? "CERRAR GUÍA" : "[ ESC / E ]  CERRAR GUÍA";
+            if (LocalizationManager.Instance != null)
+            {
+                closeLabel = LocalizationManager.Instance.GetIdiomaActual() switch
+                {
+                    LocalizationManager.Idioma.ENGLISH   => PlatformUI.IsMobile ? "CLOSE GUIDE" : "[ ESC / E ]  CLOSE GUIDE",
+                    LocalizationManager.Idioma.PORTUGUES => PlatformUI.IsMobile ? "FECHAR GUIA" : "[ ESC / E ]  FECHAR GUIA",
+                    LocalizationManager.Idioma.РУССКИЙ   => PlatformUI.IsMobile ? "ЗАКРЫТЬ ГИД" : "[ ESC / E ]  ЗАКРЫТЬ ГИД",
+                    _                                    => PlatformUI.IsMobile ? "CERRAR GUÍA" : "[ ESC / E ]  CERRAR GUÍA"
+                };
+            }
+
+            if (GUI.Button(closeRect, closeLabel, closeBtnStyle))
             {
                 CloseMap();
             }

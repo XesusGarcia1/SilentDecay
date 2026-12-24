@@ -91,18 +91,14 @@ public class MenuScreenDepotOptions : MonoBehaviour
         GUILayout.BeginVertical();
         GUILayout.FlexibleSpace();
 
-        var redBtn = new GUIStyle(s.Button);
-        redBtn.normal.textColor = s.BrandRed;
-        redBtn.hover.textColor  = Color.white;
-
-        if (GUILayout.Button(startBtn, redBtn, GUILayout.Height(60)))
+        if (MenuStyles.DrawButton(startBtn, s.PrimaryButton, ctx.CanAcceptInput, GUILayout.Height(62)))
         {
             ctx.PlayClickSound();
             SaveAndLoadDepot();
         }
         GUILayout.Space(20);
 
-        if (GUILayout.Button(backBtn, s.Button, GUILayout.Height(50)))
+        if (MenuStyles.DrawButton(backBtn, s.Button, ctx.CanAcceptInput, GUILayout.Height(52)))
         {
             ctx.PlayClickSound();
             ctx.GoTo(MainMenuManager.MenuState.LevelSelect);
@@ -121,9 +117,8 @@ public class MenuScreenDepotOptions : MonoBehaviour
         GUILayout.BeginHorizontal();
         for (int i = 0; i < labels.Length; i++)
         {
-            var st = new GUIStyle(s.OptionSelect);
-            st.normal.textColor = (index == i) ? s.BrandRed : Color.gray;
-            if (GUILayout.Button(labels[i], st, GUILayout.Height(40)))
+            GUIStyle st = (index == i) ? s.OptionSelected : s.OptionSelect;
+            if (MenuStyles.DrawButton(labels[i], st, ctx.CanAcceptInput, GUILayout.Height(44)))
             {
                 ctx.PlayClickSound();
                 index = i;

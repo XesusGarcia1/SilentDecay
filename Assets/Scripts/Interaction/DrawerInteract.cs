@@ -27,8 +27,19 @@ namespace ModularHospital
     {
         slideDistance = 0.28f;
         closedLocalPos = transform.localPosition;
-        // La dirección hacia afuera del cajón hacia el frente del mueble es +Z local
-        openLocalPos = closedLocalPos + new Vector3(0f, 0f, slideDistance);
+
+        // Calcular la dirección de apertura real en espacio local del padre usando el frente real del cajón (transform.forward),
+        // garantizando que siempre se abra hacia afuera incluso si el mueble o el cajón tienen rotaciones locales.
+        Vector3 localSlideDir = (transform.parent != null)
+            ? transform.parent.InverseTransformDirection(transform.forward).normalized
+            : transform.forward.normalized;
+
+        if (localSlideDir.sqrMagnitude < 0.001f)
+        {
+            localSlideDir = Vector3.forward;
+        }
+
+        openLocalPos = closedLocalPos + localSlideDir * slideDistance;
         targetLocalPos = closedLocalPos;
 
         audioSource = GetComponent<AudioSource>();
@@ -201,38 +212,22 @@ namespace ModularHospital
         // PRIORIDAD MÁXIMA: Si el cajón está abierto y la tarjeta está dentro y activa → mostrar opción de recoger
         bool hasCard = isOpen && keycardInside != null && keycardInside.activeInHierarchy;
 
-        GUIStyle style = new GUIStyle();
-        style.fontSize = 22;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
-
-        Rect rect = new Rect(Screen.width / 2 - 260, Screen.height - 120, 520, 50);
-
         string prompt = "";
         if (hasCard)
         {
-            prompt = LocalizationManager.Instance != null ? LocalizationManager.Instance.Get("interact_keycard") : "[E]  Recoger Tarjeta de Acceso";
+            prompt = LocalizationManager.Instance != null ? LocalizationManager.Instance.Get("interact_keycard") : "[E] Recoger Tarjeta de Acceso";
         }
         else if (isOpen)
         {
-            prompt = LocalizationManager.Instance != null ? LocalizationManager.Instance.Get("interact_drawer_close") : "[E]  Cerrar Cajón";
+            prompt = LocalizationManager.Instance != null ? LocalizationManager.Instance.Get("interact_drawer_close") : "[E] Cerrar Cajón";
         }
         else
         {
-            prompt = LocalizationManager.Instance != null ? LocalizationManager.Instance.Get("interact_drawer_open") : "[E]  Abrir Cajón";
+            prompt = LocalizationManager.Instance != null ? LocalizationManager.Instance.Get("interact_drawer_open") : "[E] Abrir Cajón";
         }
 
-        Color textColor = hasCard ? new Color(0.3f, 0.75f, 1f) : new Color(0.9f, 0.8f, 0.2f);
-
-        GUI.color = new Color(0f, 0.1f, 0.2f, 0.75f);
-        GUI.DrawTexture(new Rect(rect.x - 10, rect.y - 5, rect.width + 20, rect.height + 10), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        style.normal.textColor = Color.black;
-        GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, style.fontSize + 20), prompt, style);
-
-        style.normal.textColor = textColor;
-        GUI.Label(rect, prompt, style);
+        Color textColor = hasCard ? new Color(0.35f, 0.8f, 1f) : new Color(0.95f, 0.85f, 0.25f);
+        InteractionPromptUI.DrawPrompt(prompt, textColor);
     }
 }
 }
