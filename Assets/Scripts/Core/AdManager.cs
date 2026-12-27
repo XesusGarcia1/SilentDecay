@@ -105,6 +105,10 @@ namespace SilentDecay.Core
         {
             if (_isInitialized) return;
 
+            // Garantizar que TODOS los callbacks de AdMob (recompensas, cierre, fallos)
+            // se ejecuten en el hilo principal de Unity en Android (evita freezes y excepciones de Unity API).
+            MobileAds.RaiseAdEventsOnUnityMainThread = true;
+
             Debug.Log("[AdManager] Inicializando SDK de Google Mobile Ads...");
             MobileAds.Initialize(initStatus =>
             {
@@ -164,6 +168,11 @@ namespace SilentDecay.Core
                 _rewardedReviveAd.OnAdFullScreenContentClosed += () =>
                 {
                     Debug.Log("[AdManager] Anuncio de Revivir cerrado. Precargando nuevo anuncio...");
+                    LoadRewardedReviveAd();
+                };
+                _rewardedReviveAd.OnAdFullScreenContentFailed += (AdError adErr) =>
+                {
+                    Debug.LogWarning($"[AdManager] Fallo al mostrar Anuncio de Revivir: {adErr?.GetMessage()}");
                     LoadRewardedReviveAd();
                 };
             });
@@ -240,6 +249,11 @@ namespace SilentDecay.Core
                 _rewardedBatteryAd.OnAdFullScreenContentClosed += () =>
                 {
                     Debug.Log("[AdManager] Anuncio de Batería cerrado. Precargando nuevo anuncio...");
+                    LoadRewardedBatteryAd();
+                };
+                _rewardedBatteryAd.OnAdFullScreenContentFailed += (AdError adErr) =>
+                {
+                    Debug.LogWarning($"[AdManager] Fallo al mostrar Anuncio de Batería: {adErr?.GetMessage()}");
                     LoadRewardedBatteryAd();
                 };
             });
@@ -337,10 +351,20 @@ namespace SilentDecay.Core
 
             if (IsInterstitialReady())
             {
-                _interstitialAd.OnAdFullScreenContentClosed += () =>
+                bool finished = false;
+                Action finishOnce = () =>
                 {
+                    if (finished) return;
+                    finished = true;
                     onAdFinished?.Invoke();
                     LoadInterstitialAd();
+                };
+
+                _interstitialAd.OnAdFullScreenContentClosed += () => finishOnce();
+                _interstitialAd.OnAdFullScreenContentFailed += (AdError adErr) =>
+                {
+                    Debug.LogWarning($"[AdManager] Fallo al mostrar Anuncio Intersticial: {adErr?.GetMessage()}. Continuando transición.");
+                    finishOnce();
                 };
                 _interstitialAd.Show();
             }
