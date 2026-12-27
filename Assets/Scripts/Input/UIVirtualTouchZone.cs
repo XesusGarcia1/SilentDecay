@@ -34,9 +34,16 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
     private bool pointerStartedOverModal = false;
     private static bool isSprintActive = false;
     private UnityEngine.UI.Image interactBtnBgImage;
+    private UnityEngine.UI.Image interactIconImage;
+    private UnityEngine.UI.Image flashlightBtnBgImage;
+    private UnityEngine.UI.Image flashlightIconImage;
+    private FlashlightController cachedFlashlight;
     private bool isInteractPressed = false;
     private readonly Color mobileDarkBgColor = new Color(0.08f, 0.08f, 0.08f, 0.45f);
     private readonly Color mobileActiveColor = new Color(0.45f, 0.06f, 0.06f, 0.65f);
+    private readonly Color mobileIconIdleColor = new Color(0.76f, 0.76f, 0.78f, 0.48f);
+    private readonly Color mobileHandActiveIconColor = new Color(0.95f, 0.95f, 0.96f, 0.88f);
+    private readonly Color mobileFlashlightOnIconColor = new Color(0.96f, 0.93f, 0.80f, 0.78f);
 
     void Start()
     {
@@ -225,14 +232,12 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
             });
 
             // Sincronizar el color inicial según el estado actual de la linterna
-            var initialFlashlight = FindFirstObjectByType<FlashlightController>();
-            if (initialFlashlight != null && initialFlashlight.flashlightLight != null)
+            cachedFlashlight = FindFirstObjectByType<FlashlightController>();
+            flashlightBtnBgImage = flashlightBtnObj.GetComponent<UnityEngine.UI.Image>();
+            bool isFlashOnInit = cachedFlashlight != null && cachedFlashlight.flashlightLight != null && cachedFlashlight.flashlightLight.enabled;
+            if (flashlightBtnBgImage != null)
             {
-                UnityEngine.UI.Image img = flashlightBtnObj.GetComponent<UnityEngine.UI.Image>();
-                if (img != null)
-                {
-                    img.color = initialFlashlight.flashlightLight.enabled ? activeColor : darkBgColor;
-                }
+                flashlightBtnBgImage.color = isFlashOnInit ? activeColor : darkBgColor;
             }
 
             // Configurar icono de Linterna
@@ -245,8 +250,9 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
                     Sprite flashlightIcon = CreateFlashlightSprite();
                     if (flashlightIcon != null)
                     {
+                        flashlightIconImage = iconImg;
                         iconImg.sprite = flashlightIcon;
-                        iconImg.color = Color.white; // Usar color original blanco del sprite procesado
+                        iconImg.color = isFlashOnInit ? mobileFlashlightOnIconColor : mobileIconIdleColor;
                         iconImg.enabled = true;
 
                         // Ajustar escala y rotación del icono para que se vea limpio
@@ -259,14 +265,20 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
                     }
                     else
                     {
-                        // Fallback visual limpio: desactivamos el icono de correr y creamos un texto de linterna
+                        // Fallback visual localizado (en caso de fallar creación de sprite)
                         iconImg.enabled = false;
                         
                         GameObject textObj = new GameObject("Text_Icon");
                         textObj.transform.SetParent(flashlightBtnObj.transform, false);
                         var tmpText = textObj.AddComponent<TMPro.TextMeshProUGUI>();
-                        tmpText.text = "Luz";
-                        tmpText.fontSize = 32;
+                        tmpText.text = LocalizationManager.Instance != null ? LocalizationManager.Instance.GetIdiomaActual() switch
+                        {
+                            LocalizationManager.Idioma.ENGLISH   => "Light",
+                            LocalizationManager.Idioma.PORTUGUES => "Luz",
+                            LocalizationManager.Idioma.РУССКИЙ   => "Свет",
+                            _                                    => "Luz"
+                        } : "Light";
+                        tmpText.fontSize = 28;
                         tmpText.alignment = TMPro.TextAlignmentOptions.Center;
                         tmpText.color = whiteIconColor;
                     }
@@ -340,8 +352,9 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
                     Sprite handIcon = CreateHandSprite();
                     if (handIcon != null)
                     {
+                        interactIconImage = iconImg;
                         iconImg.sprite = handIcon;
-                        iconImg.color = Color.white;
+                        iconImg.color = mobileIconIdleColor;
                         iconImg.enabled = true;
 
                         // Ajustar escala y rotación del icono para que se vea limpio
@@ -493,17 +506,45 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
             currentDelta = Vector2.zero;
         }
 
-        // Resaltar suavemente el botón táctil de Mano/Uso cuando hay un objeto interactuable en mira
+        // Resaltar suavemente el botón táctil de Mano/Uso solo cuando hay un objeto interactuable en mira
         if (interactBtnBgImage != null && !isInteractPressed)
         {
             if (InteractionPromptUI.HasActivePrompt)
             {
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.5f);
                 interactBtnBgImage.color = Color.Lerp(new Color(0.28f, 0.06f, 0.06f, 0.62f), mobileActiveColor, pulse);
+                if (interactIconImage != null)
+                {
+                    interactIconImage.color = Color.Lerp(new Color(0.86f, 0.86f, 0.88f, 0.72f), mobileHandActiveIconColor, pulse);
+                }
             }
             else
             {
                 interactBtnBgImage.color = mobileDarkBgColor;
+                if (interactIconImage != null)
+                {
+                    interactIconImage.color = mobileIconIdleColor;
+                }
+            }
+        }
+        else if (isInteractPressed && interactIconImage != null)
+        {
+            interactIconImage.color = mobileHandActiveIconColor;
+        }
+
+        // Sincronizar el tono del botón/icono de Linterna con su estado real (encendida vs apagada)
+        if (flashlightIconImage != null || flashlightBtnBgImage != null)
+        {
+            if (cachedFlashlight == null) cachedFlashlight = FindFirstObjectByType<FlashlightController>();
+            bool isFlashOn = cachedFlashlight != null && cachedFlashlight.flashlightLight != null && cachedFlashlight.flashlightLight.enabled;
+
+            if (flashlightIconImage != null)
+            {
+                flashlightIconImage.color = isFlashOn ? mobileFlashlightOnIconColor : mobileIconIdleColor;
+            }
+            if (flashlightBtnBgImage != null)
+            {
+                flashlightBtnBgImage.color = isFlashOn ? mobileActiveColor : mobileDarkBgColor;
             }
         }
     }
@@ -570,11 +611,70 @@ public class UIVirtualTouchZone : MonoBehaviour, IPointerDownHandler, IDragHandl
                 Debug.LogWarning("[FlashlightIcon] Error procesando textura: " + ex.Message);
             }
         }
-        else
+        // Fallback procedural universal: icono limpio de linterna (válido para todos los idiomas)
+        Texture2D procFlashlight = CreateProceduralFlashlightTexture();
+        if (procFlashlight != null)
         {
-            Debug.LogWarning("[FlashlightIcon] No se encontró 'flashlight_icon' en Resources.");
+            return Sprite.Create(procFlashlight, new Rect(0f, 0f, procFlashlight.width, procFlashlight.height), new Vector2(0.5f, 0.5f));
         }
         return null;
+    }
+
+    private static Texture2D CreateProceduralFlashlightTexture()
+    {
+        int size = 64;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+
+        Color[] pixels = new Color[size * size];
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.clear;
+
+        Color iconCol = new Color(0.95f, 0.95f, 0.95f, 0.92f);
+
+        // Mango de la linterna (diagonal de abajo-izquierda hacia el centro)
+        DrawIconCapsule(pixels, size, new Vector2(14f, 14f), new Vector2(34f, 34f), 5.8f, iconCol);
+        // Cabezal más ancho de la linterna
+        DrawIconCapsule(pixels, size, new Vector2(33f, 33f), new Vector2(41f, 41f), 9.2f, iconCol);
+        // Ranura de detalle oscura en el mango (interruptor)
+        DrawIconCapsule(pixels, size, new Vector2(24f, 24f), new Vector2(28f, 28f), 2.1f, new Color(0.15f, 0.15f, 0.15f, 0.85f), overwrite: true);
+
+        // 3 rayos de luz saliendo hacia arriba-derecha
+        DrawIconCapsule(pixels, size, new Vector2(47f, 47f), new Vector2(56f, 56f), 2.0f, iconCol);
+        DrawIconCapsule(pixels, size, new Vector2(41f, 51f), new Vector2(46f, 59f), 1.8f, iconCol);
+        DrawIconCapsule(pixels, size, new Vector2(51f, 41f), new Vector2(59f, 46f), 1.8f, iconCol);
+
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return tex;
+    }
+
+    private static void DrawIconCapsule(Color[] pixels, int size, Vector2 a, Vector2 b, float radius, Color color, bool overwrite = false)
+    {
+        Vector2 ab = b - a;
+        float abSqr = ab.sqrMagnitude;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 p = new Vector2(x, y);
+                float t = abSqr > 0.0001f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / abSqr) : 0f;
+                float dist = Vector2.Distance(p, a + ab * t);
+                if (dist <= radius + 1f)
+                {
+                    float alpha = Mathf.Clamp01(radius + 0.5f - dist) * color.a;
+                    int idx = y * size + x;
+                    if (overwrite)
+                    {
+                        if (alpha > 0.4f) pixels[idx] = new Color(color.r, color.g, color.b, alpha);
+                    }
+                    else if (alpha > pixels[idx].a)
+                    {
+                        pixels[idx] = new Color(color.r, color.g, color.b, alpha);
+                    }
+                }
+            }
+        }
     }
 
     private Sprite CreateHandSprite()

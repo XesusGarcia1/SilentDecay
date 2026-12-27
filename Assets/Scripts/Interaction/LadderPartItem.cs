@@ -86,7 +86,7 @@ public class LadderPartItem : MonoBehaviour
             // No permitir tomar si ya carga una pieza pesada
             if (isCarryingPart)
             {
-                PlayerMonologueManager.ShowDialogue("No puedo cargar otra pieza, esta cosa pesa demasiado.", 3.5f);
+                PlayerMonologueManager.ShowLocalized("monologue_ladder_part_full", 3.5f);
                 return;
             }
             
@@ -112,7 +112,7 @@ public class LadderPartItem : MonoBehaviour
         }
 
         // Mostrar monólogo del jugador
-        PlayerMonologueManager.ShowDialogue("Esta pieza pesa bastante... debo llevarla a la escalera rota.", 4.5f);
+        PlayerMonologueManager.ShowLocalized("monologue_ladder_part_picked", 4.5f);
 
         // Sonido de recoger (Interruptor del hospital)
         AudioClip pickupSound = Resources.Load<AudioClip>("Audio/Compartido/Interruptor");
@@ -131,7 +131,7 @@ public class LadderPartItem : MonoBehaviour
 
         if (isCarryingPart)
         {
-            InteractionPromptUI.DrawPrompt("Ya cargas una pieza pesada", new Color(1f, 0.4f, 0.3f), showActionBadge: false);
+            InteractionPromptUI.DrawPrompt(Loc.Get("interact_ladder_carrying"), new Color(1f, 0.4f, 0.3f), showActionBadge: false);
         }
         else
         {

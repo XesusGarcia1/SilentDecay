@@ -174,6 +174,11 @@ public class HideUnderBed : MonoBehaviour
             Bed closestBed = null;
             float bestSurfaceDist = float.MaxValue;
             Vector3 camPos = mainCamera.transform.position;
+            Vector3 camForward = mainCamera.transform.forward;
+            Vector3 camForwardHoriz = new Vector3(camForward.x, 0f, camForward.z);
+            if (camForwardHoriz.sqrMagnitude > 0.0001f) camForwardHoriz.Normalize();
+
+            int rayMask = ~LayerMask.GetMask("Player", "Ignore Raycast");
 
             foreach (Bed bed in beds)
             {
@@ -188,39 +193,96 @@ public class HideUnderBed : MonoBehaviour
                     bedCenter = box.bounds.center;
                 }
 
-                // Usar distancia HORIZONTAL (XZ) para el rango: ignora la diferencia de Y entre
-                // la cámara (~2m) y el centro de la cama (puede ser negativo por el suelo del mapa)
+                // 1. Distancia horizontal (XZ) dentro del rango
                 Vector3 bedAtCamHeight = new Vector3(bedCenter.x, camPos.y, bedCenter.z);
                 float horizontalDist = Vector3.Distance(bedAtCamHeight, camPos);
-                float maxDistAllowed = Mathf.Max(interactDistance, 3.5f);
+                float maxDistAllowed = Mathf.Max(interactDistance, 3.2f);
 
-                if (horizontalDist <= maxDistAllowed && horizontalDist < bestSurfaceDist)
+                if (horizontalDist > maxDistAllowed || horizontalDist >= bestSurfaceDist) continue;
+
+                // 2. Comprobar que el jugador realmente esté MIRANDO hacia la cama (nunca de espaldas ni viendo otra pared)
+                Vector3 horizontalDir = horizontalDist > 0.05f ? (bedAtCamHeight - camPos).normalized : camForwardHoriz;
+                Vector3 targetPoint3D = bedCenter + Vector3.up * 0.2f;
+                Vector3 dirToBed3D = (targetPoint3D - camPos).normalized;
+
+                float dot3D = Vector3.Dot(camForward, dirToBed3D);
+                float dotHoriz = Vector3.Dot(camForwardHoriz, horizontalDir);
+                if (dot3D < 0.42f || dotHoriz < 0.48f)
                 {
-                    // Rayo horizontal a la altura de los ojos: paredes lo bloquean,
-                    // el marco de la cama (≤0.6m alto) queda por debajo y no interfiere
-                    bool wallBlocking = false;
-                    if (horizontalDist > 0.3f)
+                    continue; // No está mirando hacia la cama
+                }
+
+                // 3. Comprobar que no haya una pared o puerta sólida entre la cámara y la cama
+                bool wallBlocking = false;
+                if (horizontalDist > 0.35f)
+                {
+                    RaycastHit hit;
+                    if (Physics.Raycast(camPos, horizontalDir, out hit, horizontalDist - 0.15f, rayMask, QueryTriggerInteraction.Ignore))
                     {
-                        Vector3 horizontalDir = (bedAtCamHeight - camPos).normalized;
-                        wallBlocking = Physics.Raycast(
-                            camPos, horizontalDir, horizontalDist,
-                            ~LayerMask.GetMask("Player", "Ignore Raycast"),
-                            QueryTriggerInteraction.Ignore
-                        );
+                        bool isBedPart = hit.transform == bed.transform || hit.transform.IsChildOf(bed.transform) || bed.transform.IsChildOf(hit.transform);
+                        if (!isBedPart) wallBlocking = true;
                     }
 
                     if (!wallBlocking)
                     {
-                        bestSurfaceDist = horizontalDist;
-                        closestBed = bed;
+                        float dist3D = Vector3.Distance(camPos, targetPoint3D);
+                        if (Physics.Raycast(camPos, dirToBed3D, out hit, Mathf.Max(0.1f, dist3D - 0.35f), rayMask, QueryTriggerInteraction.Ignore))
+                        {
+                            bool isBedPart = hit.transform == bed.transform || hit.transform.IsChildOf(bed.transform) || bed.transform.IsChildOf(hit.transform);
+                            string hitName = hit.collider.name.ToLower();
+                            bool isFloor = hitName.Contains("floor") || hitName.Contains("piso") || hitName.Contains("slab");
+                            if (!isBedPart && !isFloor) wallBlocking = true;
+                        }
                     }
+                }
+
+                // 4. Comprobar también si la mirilla apunta directamente contra una pared cercana delante del jugador
+                if (!wallBlocking)
+                {
+                    RaycastHit centerHit;
+                    if (Physics.Raycast(camPos, camForward, out centerHit, Mathf.Min(1.6f, horizontalDist - 0.25f), rayMask, QueryTriggerInteraction.Ignore))
+                    {
+                        bool isBedPart = centerHit.transform == bed.transform || centerHit.transform.IsChildOf(bed.transform) || bed.transform.IsChildOf(centerHit.transform);
+                        string hitName = centerHit.collider.name.ToLower();
+                        bool isFloor = hitName.Contains("floor") || hitName.Contains("piso") || hitName.Contains("slab");
+                        if (!isBedPart && !isFloor && centerHit.normal.y < 0.6f)
+                        {
+                            wallBlocking = true; // Mirando de frente a una pared
+                        }
+                    }
+                }
+
+                if (!wallBlocking)
+                {
+                    bestSurfaceDist = horizontalDist;
+                    closestBed = bed;
                 }
             }
 
             if (closestBed != null)
             {
-                nearBed = true;
-                targetBed = closestBed;
+                // Ceder prioridad si la mirilla apunta directamente a un ítem recogible o puerta más cercana
+                bool focusedOtherInteractable = false;
+                GameObject focusedObj = InteractionFocusManager.CurrentFocus;
+                if (focusedObj != null && InteractionFocusManager.CurrentDist < bestSurfaceDist + 0.35f)
+                {
+                    if (focusedObj.GetComponentInParent<BatteryItem>() != null ||
+                        focusedObj.GetComponentInParent<FuseItem>() != null ||
+                        focusedObj.GetComponentInParent<NoteItem>() != null ||
+                        focusedObj.GetComponentInParent<LoreNoteItem>() != null ||
+                        focusedObj.GetComponentInParent<KeycardItem>() != null ||
+                        focusedObj.GetComponentInParent<MetalKeyItem>() != null ||
+                        focusedObj.GetComponentInParent<ProceduralDoorInteract>() != null)
+                    {
+                        focusedOtherInteractable = true;
+                    }
+                }
+
+                if (!focusedOtherInteractable)
+                {
+                    nearBed = true;
+                    targetBed = closestBed;
+                }
             }
         }
     }

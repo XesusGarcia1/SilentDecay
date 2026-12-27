@@ -670,7 +670,7 @@ public partial class TunnelsGenerator : MonoBehaviour
                 }
                 else
                 {
-                    PlayerMonologueManager.ShowDialogue($"La consola de bombeo está despresurizada... Faltan subgeneradores ({activatedSubGenCount}/3).", 4.0f);
+                    PlayerMonologueManager.ShowLocalized("monologue_tunnels_need_subgens", 4.0f, activatedSubGenCount);
                 }
             }
         }
@@ -742,7 +742,7 @@ public partial class TunnelsGenerator : MonoBehaviour
             }
         }
 
-        PlayerMonologueManager.ShowDialogue("¡El agua ha sido evacuada! La escotilla de salida está abierta.", 5.0f);
+        PlayerMonologueManager.ShowLocalized("monologue_tunnels_water_drained", 5.0f);
     }
 
     private void CheckHatchInteraction()

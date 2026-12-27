@@ -65,29 +65,29 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         cardTitleStyle = new GUIStyle(s.Label)
         {
-            fontSize  = 24,
+            fontSize  = 28,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
         cardTitleStyle.normal.textColor = Color.white;
 
         cardTitleLockedStyle = new GUIStyle(cardTitleStyle);
-        cardTitleLockedStyle.normal.textColor = new Color(0.72f, 0.72f, 0.72f);
+        cardTitleLockedStyle.normal.textColor = new Color(0.75f, 0.75f, 0.78f);
 
         cardDescStyle = new GUIStyle(s.Label)
         {
-            fontSize  = 15,
+            fontSize  = 22,
             alignment = TextAnchor.MiddleCenter,
             wordWrap  = true
         };
-        cardDescStyle.normal.textColor = new Color(0.86f, 0.86f, 0.88f);
+        cardDescStyle.normal.textColor = new Color(0.90f, 0.90f, 0.92f);
 
         cardDescLockedStyle = new GUIStyle(cardDescStyle);
-        cardDescLockedStyle.normal.textColor = new Color(0.58f, 0.58f, 0.60f);
+        cardDescLockedStyle.normal.textColor = new Color(0.65f, 0.65f, 0.68f);
 
         badgeStyle = new GUIStyle(s.Label)
         {
-            fontSize  = 14,
+            fontSize  = 19,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
@@ -101,7 +101,7 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         buyBtnStyle = new GUIStyle(s.Button)
         {
-            fontSize  = 16,
+            fontSize  = 20,
             fontStyle = FontStyle.Bold
         };
         buyBtnStyle.normal.textColor = new Color(1f, 0.85f, 0.3f);
@@ -114,7 +114,7 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         lockTextStyle = new GUIStyle(s.Label)
         {
-            fontSize  = 14,
+            fontSize  = 19,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter,
             wordWrap  = true
@@ -123,7 +123,7 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         bigLockStyle = new GUIStyle(s.Label)
         {
-            fontSize  = 24,
+            fontSize  = 26,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
@@ -131,18 +131,18 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         dotStyle = new GUIStyle(s.Label)
         {
-            fontSize  = 18,
+            fontSize  = 20,
             alignment = TextAnchor.MiddleCenter,
             richText  = true
         };
 
         counterStyle = new GUIStyle(s.Label)
         {
-            fontSize  = 14,
+            fontSize  = 18,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
-        counterStyle.normal.textColor = new Color(0.8f, 0.8f, 0.8f);
+        counterStyle.normal.textColor = new Color(0.85f, 0.85f, 0.88f);
     }
 
     public void Draw(MenuStyles s)
@@ -174,28 +174,28 @@ public class MenuScreenLevelSelect : MonoBehaviour
         GUILayout.FlexibleSpace();
 
         // Botón Flecha Izquierda [ < ]
-        GUILayout.BeginVertical(GUILayout.Width(80), GUILayout.Height(460));
+        GUILayout.BeginVertical(GUILayout.Width(84), GUILayout.Height(520));
         GUILayout.FlexibleSpace();
         GUIContent leftContent = texArrowLeft != null ? new GUIContent(texArrowLeft) : new GUIContent("<");
-        if (MenuStyles.DrawButton(leftContent, arrowBtnStyle, ctx.CanAcceptInput, GUILayout.Width(76), GUILayout.Height(110)))
+        if (MenuStyles.DrawButton(leftContent, arrowBtnStyle, ctx.CanAcceptInput, GUILayout.Width(80), GUILayout.Height(110)))
         {
             PrevLevel();
         }
         GUILayout.FlexibleSpace();
         GUILayout.EndVertical();
 
-        GUILayout.Space(20);
+        GUILayout.Space(22);
 
         // Tarjeta Central Grande del Nivel Seleccionado
         DrawCurrentLevelCard(s);
 
-        GUILayout.Space(20);
+        GUILayout.Space(22);
 
         // Botón Flecha Derecha [ > ]
-        GUILayout.BeginVertical(GUILayout.Width(80), GUILayout.Height(460));
+        GUILayout.BeginVertical(GUILayout.Width(84), GUILayout.Height(520));
         GUILayout.FlexibleSpace();
         GUIContent rightContent = texArrowRight != null ? new GUIContent(texArrowRight) : new GUIContent(">");
-        if (MenuStyles.DrawButton(rightContent, arrowBtnStyle, ctx.CanAcceptInput, GUILayout.Width(76), GUILayout.Height(110)))
+        if (MenuStyles.DrawButton(rightContent, arrowBtnStyle, ctx.CanAcceptInput, GUILayout.Width(80), GUILayout.Height(110)))
         {
             NextLevel();
         }
@@ -351,20 +351,20 @@ public class MenuScreenLevelSelect : MonoBehaviour
     {
         badgeStyle.normal.textColor = badgeColor;
 
-        GUILayout.BeginVertical(s.PanelBox, GUILayout.Width(620), GUILayout.Height(460));
+        GUILayout.BeginVertical(s.PanelBox, GUILayout.Width(760), GUILayout.Height(520));
 
         // Miniatura
-        Rect thumbRect = GUILayoutUtility.GetRect(572f, 225f);
+        Rect thumbRect = GUILayoutUtility.GetRect(712f, 220f);
         GUI.DrawTexture(thumbRect, thumbnail != null ? thumbnail : Texture2D.blackTexture, ScaleMode.ScaleAndCrop);
 
         GUILayout.Space(8);
-        GUILayout.Label(title, cardTitleStyle, GUILayout.Height(28));
-        GUILayout.Label(diffBadge, badgeStyle, GUILayout.Height(20));
-        GUILayout.Space(4);
-        GUILayout.Label(description, cardDescStyle, GUILayout.Height(48));
+        GUILayout.Label(title, cardTitleStyle, GUILayout.Height(34));
+        GUILayout.Label(diffBadge, badgeStyle, GUILayout.Height(24));
+        GUILayout.Space(6);
+        GUILayout.Label(description, cardDescStyle, GUILayout.Height(92));
         GUILayout.Space(10);
 
-        if (MenuStyles.DrawButton(playBtnText, playBtnStyle, ctx.CanAcceptInput, GUILayout.Height(56)))
+        if (MenuStyles.DrawButton(playBtnText, playBtnStyle, ctx.CanAcceptInput, GUILayout.Height(58)))
         {
             ctx.PlayClickSound();
             onPlay?.Invoke();
@@ -376,10 +376,10 @@ public class MenuScreenLevelSelect : MonoBehaviour
     // ─── Plantilla de Tarjeta Bloqueada ───────────────────────────────────────
     private void RenderLockedCard(MenuStyles s, Texture2D thumbnail, string title, string description, string lockReason)
     {
-        GUILayout.BeginVertical(s.PanelBox, GUILayout.Width(620), GUILayout.Height(460));
+        GUILayout.BeginVertical(s.PanelBox, GUILayout.Width(760), GUILayout.Height(520));
 
         // Miniatura oscurecida con candado
-        Rect thumbRect = GUILayoutUtility.GetRect(572f, 225f);
+        Rect thumbRect = GUILayoutUtility.GetRect(712f, 220f);
         Color oldC = GUI.color;
         GUI.color = new Color(0.25f, 0.25f, 0.25f, 0.95f);
         GUI.DrawTexture(thumbRect, thumbnail != null ? thumbnail : Texture2D.blackTexture, ScaleMode.ScaleAndCrop);
@@ -397,16 +397,17 @@ public class MenuScreenLevelSelect : MonoBehaviour
         }
 
         GUILayout.Space(8);
-        GUILayout.Label(title, cardTitleLockedStyle, GUILayout.Height(28));
-        GUILayout.Label(description, cardDescLockedStyle, GUILayout.Height(52));
+        GUILayout.Label(title, cardTitleLockedStyle, GUILayout.Height(34));
+        GUILayout.Space(4);
+        GUILayout.Label(description, cardDescLockedStyle, GUILayout.Height(96));
         GUILayout.Space(10);
 
         // Barra de requerimiento de desbloqueo
-        GUILayout.BeginHorizontal(lockBannerStyle, GUILayout.Height(56));
+        GUILayout.BeginHorizontal(lockBannerStyle, GUILayout.Height(58));
         if (ctx != null && ctx.isDemoBuild)
         {
             string buyText = GetLocalized("[ ADQUIRIR VERSIÓN COMPLETA ]", "[ GET FULL VERSION ]", "[ ADQUIRIR VERSÃO COMPLETA ]", "[ ПОЛУЧИТЬ ПОЛНУЮ ВЕРСИЮ ]");
-            if (MenuStyles.DrawButton(buyText, buyBtnStyle, ctx.CanAcceptInput, GUILayout.ExpandWidth(true), GUILayout.Height(48)))
+            if (MenuStyles.DrawButton(buyText, buyBtnStyle, ctx.CanAcceptInput, GUILayout.ExpandWidth(true), GUILayout.Height(50)))
             {
                 ctx.PlayClickSound();
                 if (!string.IsNullOrEmpty(ctx.fullGameStoreURL))
@@ -417,7 +418,7 @@ public class MenuScreenLevelSelect : MonoBehaviour
         }
         else
         {
-            GUILayout.Label(lockReason, lockTextStyle);
+            GUILayout.Label(lockReason, lockTextStyle, GUILayout.Height(50));
         }
         GUILayout.EndHorizontal();
 

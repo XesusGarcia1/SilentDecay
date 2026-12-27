@@ -250,7 +250,7 @@ public partial class HospitalFixedMapLogic
         {
             ActivateItemWithAllChildren(fuseToActivate);
             Debug.Log($"[FixedHospital] ¡FUSIBLE REESPAWNEADO! En {fuseToActivate.name} en posición {fuseToActivate.transform.position}");
-            PlayerMonologueManager.ShowDialogue("Un fusible de repuesto ha aparecido en una de las camillas o muebles del hospital...", 5.0f);
+            PlayerMonologueManager.ShowLocalized("monologue_fuse_respawn", 5.0f);
         }
 
         isFuseRespawnTimerRunning = false;
@@ -310,7 +310,7 @@ public partial class HospitalFixedMapLogic
             batToActivate.SetActive(true);
             ActivateItemWithAllChildren(batToActivate);
             Debug.Log($"[FixedHospital] ¡BATERÍA REESPAWNEADA! En {batToActivate.name} en posición {batToActivate.transform.position}");
-            PlayerMonologueManager.ShowDialogue("Parece que ha aparecido una batería de repuesto en una de las camillas o muebles del hospital...", 5.0f);
+            PlayerMonologueManager.ShowLocalized("monologue_battery_respawn", 5.0f);
         }
 
         isBatteryRespawnTimerRunning = false;

@@ -600,7 +600,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                 }
                 else
                 {
-                    PlayerMonologueManager.ShowDialogue($"La consola de bombeo está despresurizada... Faltan subgeneradores ({activatedSubGenCount}/3).", 4.0f);
+                    PlayerMonologueManager.ShowLocalized("monologue_tunnels_need_subgens", 4.0f, activatedSubGenCount);
                 }
             }
         }
@@ -670,7 +670,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
             }
         }
 
-        PlayerMonologueManager.ShowDialogue("¡El agua ha sido evacuada! La escotilla de salida está abierta.", 5.0f);
+        PlayerMonologueManager.ShowLocalized("monologue_tunnels_water_drained", 5.0f);
     }
 
     private void CheckHatchInteraction()
@@ -994,7 +994,8 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                 if (escapeState == EscapeState.Draining)
                 {
                     // LÍNEA 1: TÍTULO Y BOMBA
-                    GUI.Label(new Rect(boxX + 12f, boxY + 10f, 165f, 22f), ((Time.time % 0.8f < 0.4f) ? "[!]" : "   ") + " ALARMA DE SISTEMA", new GUIStyle(GUI.skin.label)
+                    string alarmText = Loc.Get("tunnels_alarm").Replace("[!]", "").Trim();
+                    GUI.Label(new Rect(boxX + 12f, boxY + 10f, 165f, 22f), ((Time.time % 0.8f < 0.4f) ? "[!] " : "    ") + alarmText, new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 12,
                         fontStyle = FontStyle.Bold,
@@ -1002,7 +1003,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                         alignment = TextAnchor.MiddleLeft
                     });
 
-                    GUI.Label(new Rect(boxX + boxWidth - 150f, boxY + 10f, 140f, 22f), "BOMBA HIDRÁULICA ACTIVA", new GUIStyle(GUI.skin.label)
+                    GUI.Label(new Rect(boxX + boxWidth - 150f, boxY + 10f, 140f, 22f), Loc.Get("tunnels_pump_active"), new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 9,
                         fontStyle = FontStyle.Bold,
@@ -1024,7 +1025,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                     GUI.DrawTexture(new Rect(barX + barWidth - 1f, barY, 1f, barHeight), alarmBorderTex);
 
                     // LÍNEA 3: EVACUANDO AGUA Y TIEMPO RESTANTE
-                    GUI.Label(new Rect(boxX + 15f, boxY + 58f, boxWidth - 30f, 22f), "EVACUANDO AGUA" + ((Time.time % 1.2f < 0.4f) ? "." : ((Time.time % 1.2f < 0.8f) ? ".." : "...")), new GUIStyle(GUI.skin.label)
+                    GUI.Label(new Rect(boxX + 15f, boxY + 58f, boxWidth - 30f, 22f), Loc.Get("tunnels_evacuating") + ((Time.time % 1.2f < 0.4f) ? "." : ((Time.time % 1.2f < 0.8f) ? ".." : "...")), new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 11,
                         fontStyle = FontStyle.Bold,
@@ -1032,7 +1033,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                         alignment = TextAnchor.MiddleLeft
                     });
 
-                    GUI.Label(new Rect(boxX + 15f, boxY + 58f, boxWidth - 30f, 22f), $"{Mathf.CeilToInt(currentDrainageTime)}s RESTANTES", new GUIStyle(GUI.skin.label)
+                    GUI.Label(new Rect(boxX + 15f, boxY + 58f, boxWidth - 30f, 22f), Loc.Format("tunnels_time_remaining", Mathf.CeilToInt(currentDrainageTime)), new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 11,
                         fontStyle = FontStyle.Bold,
@@ -1041,7 +1042,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                     });
 
                     // LÍNEA 4: ADVERTENCIA INFESTACIÓN
-                    GUI.Label(new Rect(boxX + 15f, boxY + 92f, boxWidth - 30f, 25f), "[!] ACTIVIDAD PARANORMAL DETECTADA: INFESTACIÓN [!]", new GUIStyle(GUI.skin.label)
+                    GUI.Label(new Rect(boxX + 15f, boxY + 92f, boxWidth - 30f, 25f), Loc.Get("tunnels_infestation"), new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 9,
                         fontStyle = FontStyle.Bold,
@@ -1055,7 +1056,8 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                     bool blink = Time.time % 0.8f < 0.4f;
 
                     // LÍNEA 1: SISTEMA DRENADO Y ESCOTILLA ABIERTA
-                    GUI.Label(new Rect(boxX + 12f, boxY + 12f, 180f, 25f), (blink ? "[!]" : "   ") + " SISTEMA DRENADO", new GUIStyle(GUI.skin.label)
+                    string drainedText = Loc.Get("tunnels_drained").Replace("[!]", "").Trim();
+                    GUI.Label(new Rect(boxX + 12f, boxY + 12f, 180f, 25f), (blink ? "[!] " : "    ") + drainedText, new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 12,
                         fontStyle = FontStyle.Bold,
@@ -1063,7 +1065,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                         alignment = TextAnchor.MiddleLeft
                     });
 
-                    GUI.Label(new Rect(boxX + boxWidth - 145f, boxY + 12f, 135f, 25f), "ESCOTILLA ABIERTA", new GUIStyle(GUI.skin.label)
+                    GUI.Label(new Rect(boxX + boxWidth - 145f, boxY + 12f, 135f, 25f), Loc.Get("tunnels_hatch_open"), new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 10,
                         fontStyle = FontStyle.Bold,
@@ -1072,7 +1074,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                     });
 
                     // MENSAJE PARPADEANTE DE INSTRUCCIÓN DE SALIDA
-                    GUI.Label(new Rect(boxX + 15f, boxY + 48f, boxWidth - 30f, 35f), "¡AGUA EVACUADA!\nBUSCA LA ESCOTILLA DE SALIDA", new GUIStyle(GUI.skin.label)
+                    GUI.Label(new Rect(boxX + 15f, boxY + 48f, boxWidth - 30f, 35f), Loc.Get("tunnels_drained_msg"), new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 12,
                         fontStyle = FontStyle.Bold,
@@ -1080,7 +1082,8 @@ public class TunnelsFixedMapLogic : MonoBehaviour
                         alignment = TextAnchor.MiddleCenter
                     });
 
-                    GUI.Label(new Rect(boxX + 15f, boxY + 92f, boxWidth - 30f, 25f), (blink ? "[!] ¡EVACÚA INMEDIATAMENTE! [!]" : "   ¡EVACÚA INMEDIATAMENTE!   "), new GUIStyle(GUI.skin.label)
+                    string evacNow = Loc.Get("tunnels_evacuate_now").Trim();
+                    GUI.Label(new Rect(boxX + 15f, boxY + 92f, boxWidth - 30f, 25f), (blink ? $"[!] {evacNow} [!]" : $"    {evacNow}    "), new GUIStyle(GUI.skin.label)
                     {
                         fontSize = 10,
                         fontStyle = FontStyle.Bold,

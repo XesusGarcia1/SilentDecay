@@ -409,7 +409,7 @@ public partial class HospitalFixedMapLogic : MonoBehaviour
     private IEnumerator TriggerStartMonologueDelayed()
     {
         yield return new WaitForSeconds(1.2f);
-        PlayerMonologueManager.ShowDialogue("¿Dónde estoy?... El hospital parece totalmente abandonado. Debo encontrar la tarjeta de acceso del director para usar el ascensor de evacuación...", 6.0f);
+        LevelIntroData.TriggerStartMonologue("hospital");
     }
 
     private void ShuffleList<T>(List<T> list)

@@ -514,8 +514,8 @@ public class ElevatorController : MonoBehaviour
         if (isFake)
         {
             PlaySound(errorSound);
-            ShowScreenMsg("ASCENSOR FUERA DE SERVICIO", Color.yellow);
-            PlayerMonologueManager.ShowDialogue("Este ascensor está fuera de servicio. Debo buscar otro ascensor en el hospital...", 4.0f);
+            ShowScreenMsg(global::Loc.Get("elev_prompt_out_of_service").ToUpper(), Color.yellow);
+            PlayerMonologueManager.ShowLocalized("monologue_elev_out_of_service", 4.0f);
             return;
         }
 
@@ -544,8 +544,8 @@ public class ElevatorController : MonoBehaviour
                 else
                 {
                     PlaySound(errorSound);
-                    ShowScreenMsg("PANEL DE CONTROL SIN ENERGIA", Color.red);
-                    PlayerMonologueManager.ShowDialogue("No hay energía eléctrica en el panel. Necesito restaurar los fusibles de la subestación principal.", 5f);
+                    ShowScreenMsg(global::Loc.Get("elev_prompt_no_power").ToUpper(), Color.red);
+                    PlayerMonologueManager.ShowLocalized("monologue_elev_no_power", 5f);
                 }
             }
         }
@@ -569,15 +569,15 @@ public class ElevatorController : MonoBehaviour
                     }
                     else
                     {
-                        ShowScreenMsg("TARJETA ACEPTADA. BOTONERA SIN ENERGIA.", Color.yellow);
-                        PlayerMonologueManager.ShowDialogue("La tarjeta fue aceptada, pero el ascensor sigue sin recibir electricidad.", 4.5f);
+                        ShowScreenMsg(global::Loc.Get("elev_prompt_no_power").ToUpper(), Color.yellow);
+                        PlayerMonologueManager.ShowLocalized("monologue_elev_card_no_power", 4.5f);
                     }
                 }
                 else
                 {
                     PlaySound(errorSound);
-                    ShowScreenMsg("REQUIERE TARJETA DE ACCESO DEL DIRECTOR", Color.yellow);
-                    PlayerMonologueManager.ShowDialogue("Necesito la tarjeta de acceso de la oficina del director para llamar al ascensor...", 5f);
+                    ShowScreenMsg(global::Loc.Get("elev_prompt_requires_keycard").ToUpper(), Color.yellow);
+                    PlayerMonologueManager.ShowLocalized("monologue_elev_need_card", 5f);
                 }
             }
             else if (!isCalling && !isArrived)
@@ -977,9 +977,9 @@ public class ElevatorController : MonoBehaviour
             promptStyle.fontStyle = FontStyle.Italic;
             promptStyle.normal.textColor = new Color(0.3f, 0.75f, 1f);
 
-            GUI.Label(new Rect(0, Screen.height / 2 - 80, Screen.width, 50), "FIN DE LA TRANSMISION", titleStyle);
-            GUI.Label(new Rect(0, Screen.height / 2 - 10, Screen.width, 40), "Lograste escapar del hospital en el elevador... por ahora.", subStyle);
-            GUI.Label(new Rect(0, Screen.height / 2 + 50, Screen.width, 30), "Presiona [R] para reiniciar o [ESC] para salir", promptStyle);
+            GUI.Label(new Rect(0, Screen.height / 2 - 80, Screen.width, 50), global::Loc.Get("elev_end_title"), titleStyle);
+            GUI.Label(new Rect(0, Screen.height / 2 - 10, Screen.width, 40), global::Loc.Get("elev_end_subtitle"), subStyle);
+            GUI.Label(new Rect(0, Screen.height / 2 + 50, Screen.width, 30), global::Loc.Get("elev_end_prompt"), promptStyle);
             return;
         }
 
@@ -1045,7 +1045,7 @@ public class ElevatorController : MonoBehaviour
 
         if (isFake)
         {
-            promptText = "Ascensor Fuera de Servicio";
+            promptText = global::Loc.Get("elev_prompt_out_of_service");
             textColor = new Color(0.9f, 0.45f, 0.1f);
         }
         else if (isInside)

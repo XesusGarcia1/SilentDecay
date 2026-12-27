@@ -170,7 +170,7 @@ public class KeyHUDManager : MonoBehaviour
         labelStyle.fontStyle = FontStyle.Bold;
         labelStyle.alignment = TextAnchor.MiddleCenter;
         labelStyle.normal.textColor = new Color(0.95f, 0.85f, 0.3f);
-        GUI.Label(new Rect(iconRect.x - 10, iconRect.y + iconRect.height + 1, iconRect.width + 20, 16), $"LLAVES ({keyCount})", labelStyle);
+        GUI.Label(new Rect(iconRect.x - 10, iconRect.y + iconRect.height + 1, iconRect.width + 20, 16), Loc.Format("hud_keys_count", keyCount), labelStyle);
 
         GUI.matrix = oldHudMat;
     }

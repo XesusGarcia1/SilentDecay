@@ -150,8 +150,6 @@ tunnels_evacuating,EVACUANDO AGUA,EVACUATING WATER,EVACUANDO ÁGUA,ОТЧАЧИ�
 tunnels_time_remaining,{0}s RESTANTES,{0}s REMAINING,{0}s RESTANTES,{0}с ОСТАЛОСЬ
 tunnels_infestation,[!] ACTIVIDAD PARANORMAL DETECTADA: INFESTACIÓN [!],[!] PARANORMAL ACTIVITY DETECTED: INFESTATION [!],[!] ATIVIDADE PARANORMAL DETECTADA: INFESTAÇÃO [!],[!] ОБНАРУЖЕНА ПАРАНОРМАЛЬНАЯ АКТИВНОСТЬ: ИНФЕСТАЦИЯ [!]
 tunnels_drained,[!] SISTEMA DRENADO,[!] SYSTEM DRAINED,[!] SISTEMA DRENADO,[!] СИСТЕМА ОСУШЕНА
-tunnels_infestation, ACTIVIDAD PARANORMAL DETECTADA: INFESTACIÓN , PARANORMAL ACTIVITY DETECTED: INFESTATION , ATIVIDADE PARANORMAL DETECTADA: INFESTAÇÃO , ОБНАРУЖЕНА ПАРАНОРМАЛЬНАЯ АКТИВНОСТЬ: ИНФЕСТАЦИЯ 
-tunnels_drained, SISTEMA DRENADO, SYSTEM DRAINED, SISTEMA DRENADO, СИСТЕМА ОСУШЕНА
 tunnels_hatch_open,ESCOTILLA ABIERTA,HATCH OPEN,ESCOTILHA ABERTA,ЛЮК ОТКРЫТ
 tunnels_drained_msg,"¡AGUA EVACUADA!\nBUSCA LA ESCOTILLA DE SALIDA","WATER EVACUATED!\nFIND THE ESCAPE HATCH","ÁGUA EVACUADA!\nPROCURE A ESCOTILHA DE SAÍDA","ВОДА ОТЧАЧАНА!\nИЩИТЕ СПАСАТЕЛЬНЫЙ ЛЮК"
 tunnels_evacuate_now, ¡EVACÚA INMEDIATAMENTE! , EVACUATE IMMEDIATELY! , EVACUE IMEDIATAMENTE! , СРОЧНО ЭВАКУИРУЙТЕСЬ! 
@@ -170,7 +168,6 @@ intro_tutorial,"REGISTRO DE ENTRENAMIENTO DE SUPERVIVENCIA - SECTOR DE PRUEBAS\n
 tut_obj_title,[ OBJETIVO ],[ OBJECTIVE ],[ OBJETIVO ],[ ЦЕЛЬ ]
 tut_obj_subgen,[SUBGENERADOR],[SUBGENERATOR],[SUBGERADOR],[ПОДГЕНЕРАТОР]
 tut_obj_fusebox,[CAJA DE FUSIBLES],[FUSE BOX],[CAIXA DE FUSÍVEIS],[БЛОК ПРЕДОХРАНИТЕЛЕЙ]
-interact_note,[E]  Leer Nota de Seguridad,[E]  Read Security Note,[E]  Ler Nota de Segurança,[E]  Прочитать записку безопасности
 tut_note_picked,Nota de clave recogida: Dígito #{0} es {1},Code note collected: Digit #{0} is {1},Nota de código coletada: Dígito #{0} é {1},Записка с кодом собрана: Цифра #{0} — {1}
 tut_nb_0,"[1] PESTAÑA 1: CLAVE DEL DIRECTOR\nAquí se registran los 7 dígitos encontrados en las notas del hospital para abrir la Oficina del Director.","[1] TAB 1: DIRECTOR'S CODE\nHere, the 7 digits found on hospital notes are registered to unlock the Director's Office.","[1] ABA 1: CÓDIGO DO DIRETOR\nAqui são registrados os 7 dígitos encontrados nas notas do hospital para abrir a Sala do Diretor.","[1] ВКЛАДКА 1: КОД ДИРЕКТОРА\nЗдесь фиксируются 7 цифр, найденных в записках больницы, чтобы открыть кабинет директора."
 tut_nb_1,"[2] PESTAÑA 2: PLANO DEL SECTOR\nMuestra la imagen de referencia y el esquema general del mapa de la zona.","[2] TAB 2: SECTOR PLAN\nShows the reference image and general layout concept of the area.","[2] ABA 2: PLANO DO SETOR\nMostra a imagem de referência e o esquema geral do mapa da área.","[2] ВКЛАДКА 2: ПЛАН СЕКТОРА\nПоказывает эталонное изображение и общий план карты зоны."
@@ -178,3 +175,35 @@ tut_nb_2,"[3] PESTAÑA 3: REGISTROS Y LORE\nAlmacena expedientes médicos y diar
 tut_nb_3,"[*] ¡EXPLICACIÓN COMPLETADA!\nPresiona el botón 'Cerrar' para continuar tu misión.","[*] EXPLANATION COMPLETED!\nPress the 'Close' button to continue your mission.","[*] EXPLICAÇÃO CONCLUÍDA!\nPressione o botão 'Fechar' para continuar sua missão.","[*] ОБЪЯСНЕНИЕ ЗАВЕРШЕНО!\nНажмите кнопку 'Закрыть', чтобы продолжить миссию."
 social_studio,JUEGOS,STUDIO,ESTÚDIO,СТУДИЯ
 social_artist,ARTISTA,ARTIST,ARTISTA,АРТИСТ
+monologue_fuse_respawn,Un fusible de repuesto ha aparecido en una de las camillas o muebles del hospital...,A spare fuse has appeared on one of the hospital stretchers or tables...,Um fusível reserva apareceu em uma das macas ou móveis do hospital...,Запасной предохранитель появился на одной из каталок или столов больницы...
+monologue_battery_respawn,Parece que ha aparecido una batería de repuesto en una de las camillas o muebles del hospital...,It looks like a spare battery has appeared on one of the hospital stretchers or tables...,Parece que uma bateria reserva apareceu em uma das macas ou móveis do hospital...,Похоже, запасная батарейка появилась на одной из каталок или столов больницы...
+monologue_elev_out_of_service,Este ascensor está fuera de servicio. Debo buscar otro ascensor en el hospital...,This elevator is out of service. I need to find another elevator in the hospital...,Este elevador está fora de serviço. Preciso procurar outro elevador no hospital...,Этот лифт не работает. Мне нужно найти другой лифт в больнице...
+monologue_elev_no_power,No hay energía eléctrica en el panel. Necesito restaurar los fusibles de la subestación principal.,There is no power at the panel. I need to restore the fuses at the main breaker box.,Não há energia elétrica no painel. Preciso restaurar os fusíveis na caixa principal.,На панели нет питания. Нужно восстановить предохранители в главном щитке.
+monologue_elev_card_no_power,"La tarjeta fue aceptada, pero el ascensor sigue sin recibir electricidad.","The keycard was accepted, but the elevator still has no power.","O cartão foi aceito, mas o elevador continua sem eletricidade.","Ключ-карта принята, но в лифте всё ещё нет электричества."
+monologue_elev_need_card,Necesito la tarjeta de acceso de la oficina del director para llamar al ascensor...,I need the Director's Office keycard to call the elevator...,Preciso do cartão de acesso da sala do diretor para chamar o elevador...,Мне нужна ключ-карта из кабинета директора, чтобы вызвать лифт...
+elev_prompt_out_of_service,Ascensor Fuera de Servicio,Elevator Out of Service,Elevador Fora de Serviço,Лифт не работает
+elev_end_title,FIN DE LA TRANSMISIÓN,END OF TRANSMISSION,FIM DA TRANSMISSÃO,КОНЕЦ ПЕРЕДАЧИ
+elev_end_subtitle,Lograste escapar del hospital en el elevador... por ahora.,You managed to escape the hospital in the elevator... for now.,Você conseguiu escapar do hospital pelo elevador... por enquanto.,Вам удалось сбежать из больницы на лифте... пока что.
+elev_end_prompt,Presiona [R] para reiniciar o [ESC] para salir,Press [R] to restart or [ESC] to exit,Pressione [R] para reiniciar ou [ESC] para sair,Нажмите [R] для перезапуска или [ESC] для выхода
+msg_power_blackout,¡CORTE ELÉCTRICO! Los fusibles han fallado. Activa Subgeneradores A y B para rearmar.,POWER OUTAGE! The fuses blew. Activate Subgenerators A and B to reset.,APAGÃO! Os fusíveis queimaram. Ative os Subgeradores A e B para rearmar.,ОТКЛЮЧЕНИЕ ЭНЕРГИИ! Предохранители перегорели. Включите подгенераторы A и B.
+msg_power_restored,¡RED ELÉCTRICA RESTABLECIDA! Energía alimentando el hospital.,POWER GRID RESTORED! Electricity is powering the hospital.,REDE ELÉTRICA RESTABELECIDA! Energia alimentando o hospital.,ЭЛЕКТРОСЕТЬ ВОССТАНОВЛЕНА! Питание подано в больницу.
+monologue_tunnels_need_subgens,La consola de bombeo está despresurizada... Faltan subgeneradores ({0}/3).,The pump console is depressurized... Missing subgenerators ({0}/3).,O console de bombeamento está despressurizado... Faltam subgeradores ({0}/3).,Насосная консоль разгерметизирована... Не хватает подгенераторов ({0}/3).
+monologue_tunnels_water_drained,¡El agua ha sido evacuada! La escotilla de salida está abierta.,The water has been drained! The exit hatch is open.,A água foi evacuada! A escotilha de saída está aberta.,Вода откачана! Выходной люк открыт.
+monologue_ladder_broken,"Mierda... la escalera está rota. Faltan piezas, necesito encontrarlas.","Damn... the ladder is broken. Missing parts, I need to find them.","Droga... a escada está quebrada. Faltam peças, preciso encontrá-las.","Чёрт... лестница сломана. Не хватает деталей, нужно их найти."
+monologue_ladder_missing_one,Aún me falta una pieza para poder repararla.,I still need one more part to repair it.,Ainda me falta uma peça para poder consertá-la.,Мне всё ещё не хватает одной детали для ремонта.
+monologue_ladder_repaired,"Listo, la escalera está reparada. Ahora sí puedo subir.","Done, the ladder is repaired. Now I can climb up.","Pronto, a escada está consertada. Agora posso subir.","Готово, лестница починена. Теперь можно забраться."
+monologue_ladder_piece_added,"Bien, una pieza menos. Aún me falta {0} más.","Good, one part down. I still need {0} more.","Bom, uma peça a menos. Ainda falta {0}.","Отлично, одна деталь установлена. Осталось ещё {0}."
+interact_ladder_install,[E] Instalar Pieza ({0}/{1}),[E] Install Part ({0}/{1}),[E] Instalar Peça ({0}/{1}),[E] Установить деталь ({0}/{1})
+interact_ladder_broken_need,Escalera Rota - Necesitas {0} pieza(s),Broken Ladder - Need {0} part(s),Escada Quebrada - Precisa de {0} peça(s),Сломанная лестница - нужно деталей: {0}
+monologue_ladder_part_full,"No puedo cargar otra pieza, esta cosa pesa demasiado.","I can't carry another part, this thing is way too heavy.","Não consigo carregar outra peça, isso é pesado demais.","Я не могу нести ещё одну деталь, эта штука слишком тяжёлая."
+monologue_ladder_part_picked,Esta pieza pesa bastante... debo llevarla a la escalera rota.,This part is pretty heavy... I need to carry it to the broken ladder.,Esta peça é bem pesada... preciso levá-la até a escada quebrada.,Эта деталь довольно тяжёлая... нужно отнести её к сломанной лестнице.
+interact_ladder_carrying,Ya cargas una pieza pesada,Already carrying a heavy part,Você já carrega uma peça pesada,Вы уже несёте тяжёлую деталь
+msg_metal_key_picked,Llave obtenida. Ahora puedes abrir puertas bloqueadas.,Key obtained. You can now unlock locked doors.,Chave obtida. Agora você pode abrir portas trancadas.,Ключ получен. Теперь вы можете открывать запертые двери.
+hud_survival_guide_title,• GUÍA DE SUPERVIVENCIA •,• SURVIVAL GUIDE •,• GUIA DE SOBREVIVÊNCIA •,• РУКОВОДСТВО ПО ВЫЖИВАНИЮ •
+hud_survival_guide_loading,GUÍA DE SUPERVIVENCIA (Cargando Mapa...),SURVIVAL GUIDE (Loading Map...),GUIA DE SOBREVIVÊNCIA (Carregando Mapa...),РУКОВОДСТВО ПО ВЫЖИВАНИЮ (Загрузка карты...)
+hud_keys_count,LLAVES ({0}),KEYS ({0}),CHAVES ({0}),КЛЮЧИ ({0})
+notepad_you_marker,TÚ,YOU,VOCÊ,ВЫ
+notepad_read_more,Ver más,Read more,Ver mais,Читать
+ad_recharge_battery,RECARGAR (ANUNCIO),RECHARGE (AD),RECARREGAR (ANÚNCIO),ЗАРЯДИТЬ (РЕКЛАМА)
+ad_revive_ready,REVIVIR (ANUNCIO),REVIVE (AD),REVIVER (ANÚNCIO),ОЖИТЬ (РЕКЛАМА)
+ad_revive_loading,CARGANDO ANUNCIO...,LOADING AD...,CARREGANDO ANÚNCIO...,ЗАГРУЗКА РЕКЛАМЫ...

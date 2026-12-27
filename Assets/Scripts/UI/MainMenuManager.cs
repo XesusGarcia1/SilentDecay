@@ -325,12 +325,12 @@ public class MainMenuManager : MonoBehaviour
         float logoAreaBottom = topY + areaHeight + 10f;
         float availableH = vH - logoAreaBottom - 24f;
 
-        float menuW = (currentState == MenuState.LevelSelect) ? 940f :
+        float menuW = (currentState == MenuState.LevelSelect) ? 1060f :
                       (currentState == MenuState.PlayOptions || currentState == MenuState.DepotOptions) ? 1060f :
                       (isSettingsCalibrating ? 840f : (currentState == MenuState.Settings ? 780f : 600f));
-        menuW = Mathf.Min(menuW, vW - 80f);
+        menuW = Mathf.Min(menuW, vW - 60f);
 
-        float menuH = isSettingsCalibrating ? Mathf.Min(650f, availableH) : Mathf.Min(730f, availableH);
+        float menuH = isSettingsCalibrating ? Mathf.Min(650f, availableH) : Mathf.Min(780f, availableH);
         float menuY = logoAreaBottom;
 
         // Contenedor con marco oscuro limpio en subpantallas para mejorar contraste y UX
