@@ -203,8 +203,7 @@ public class MainMenuManager : MonoBehaviour
         menuAudioSource.spatialBlend = 0f;
         menuAudioSource.volume     = masterVolume * 0.6f;
 
-        AudioClip clip = menuMusic != null ? menuMusic : Resources.Load<AudioClip>("Audio/Menu/Song");
-        if (clip == null) clip = Resources.Load<AudioClip>("Song");
+        AudioClip clip = menuMusic != null ? menuMusic : Resources.Load<AudioClip>("Audio/Menu/Silent Decay Music Menu");
         if (clip != null)
         {
             menuAudioSource.clip = clip;
