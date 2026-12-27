@@ -168,6 +168,9 @@ public class PauseMenuManager : MonoBehaviour
         if (GameEndingManager.isEndingTriggered)
             return;
 
+        if (TutorialMapLogic.Instance != null && TutorialMapLogic.Instance.isVictoryActive)
+            return;
+
         // Asegurar referencia del jugador si no se encontró al arrancar
         if (playerObj == null)
         {
@@ -268,6 +271,9 @@ public class PauseMenuManager : MonoBehaviour
         if (GameEndingManager.isEndingTriggered)
             return;
 
+        if (TutorialMapLogic.Instance != null && TutorialMapLogic.Instance.isVictoryActive)
+            return;
+
         // Evitar dibujar el menú de pausa o la tuerca si el jugador está muerto
         var playerHealth = FindObjectOfType<PlayerHealth>();
         if (playerHealth != null && playerHealth.IsDead)
@@ -277,6 +283,8 @@ public class PauseMenuManager : MonoBehaviour
         if (TunnelsFixedMapLogic.Instance != null && TunnelsFixedMapLogic.Instance.IsVictoryActive)
             return;
         if (TunnelsGenerator.Instance != null && TunnelsGenerator.Instance.IsVictoryActive)
+            return;
+        if (TutorialMapLogic.Instance != null && TutorialMapLogic.Instance.isVictoryActive)
             return;
 
         GUI.depth = -100; // Garantizar que el menú de pausa se dibuje SIEMPRE por encima de cualquier otro elemento GUI

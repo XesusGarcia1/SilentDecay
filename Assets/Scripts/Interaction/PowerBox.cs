@@ -503,7 +503,7 @@ public class PowerBox : MonoBehaviour
 
             if (TutorialMapLogic.Instance == null)
             {
-                ShowMessage("¡CORTE ELÉCTRICO! Los fusibles han fallado. Activa Subgeneradores A y B para rearmar.", Color.red, 5.0f);
+                ShowMessage(Loc.Get("msg_power_blackout"), Color.red, 5.0f);
             }
             // 1. Garantizar una penumbra ambiental de emergencia visible y constante (Evita pantalla 100% negra)
             float curGamma = PlayerPrefs.GetFloat("GammaLevel", 1.0f);
@@ -559,7 +559,7 @@ public class PowerBox : MonoBehaviour
                         Vector3 playPos = Camera.main != null ? Camera.main.transform.position : transform.position;
                         AudioSource.PlayClipAtPoint(onClip, playPos, 1.0f);
                     }
-                    ShowMessage("¡RED ELÉCTRICA RESTABLECIDA! Energía alimentando el hospital.", Color.green, 5.0f);
+                    ShowMessage(Loc.Get("msg_power_restored"), Color.green, 5.0f);
                 }
                 Debug.Log("PowerBox: Energía restablecida.");
             }
@@ -579,6 +579,12 @@ public class PowerBox : MonoBehaviour
         uiMessage = message;
         uiMessageColor = color;
         showWarningTimer = duration;
+    }
+
+    public void ShowLocalizedMessage(string key, Color color, float duration, params object[] args)
+    {
+        string msg = (args != null && args.Length > 0) ? Loc.Format(key, args) : Loc.Get(key);
+        ShowMessage(msg, color, duration);
     }
 
     void OnGUI()

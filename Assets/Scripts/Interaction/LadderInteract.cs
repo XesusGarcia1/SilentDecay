@@ -74,9 +74,9 @@ public class LadderInteract : MonoBehaviour
         {
             int remaining = totalParts - installedParts;
             if (remaining >= 2)
-                PlayerMonologueManager.ShowDialogue("Mierda... la escalera está rota. Faltan piezas, necesito encontrarlas.", 4.5f);
+                PlayerMonologueManager.ShowLocalized("monologue_ladder_broken", 4.5f);
             else
-                PlayerMonologueManager.ShowDialogue("Aún me falta una pieza para poder repararla.", 3.5f);
+                PlayerMonologueManager.ShowLocalized("monologue_ladder_missing_one", 3.5f);
             
             return;
         }
@@ -112,12 +112,12 @@ public class LadderInteract : MonoBehaviour
         if (installedParts >= totalParts)
         {
             isFullyRepaired = true;
-            PlayerMonologueManager.ShowDialogue("Listo, la escalera está reparada. Ahora sí puedo subir.", 4.0f);
+            PlayerMonologueManager.ShowLocalized("monologue_ladder_repaired", 4.0f);
         }
         else
         {
             int remaining = totalParts - installedParts;
-            PlayerMonologueManager.ShowDialogue("Bien, una pieza menos. Aún me falta " + remaining + " más.", 3.5f);
+            PlayerMonologueManager.ShowLocalized("monologue_ladder_piece_added", 3.5f, remaining);
         }
     }
 
@@ -165,13 +165,13 @@ public class LadderInteract : MonoBehaviour
         bool hasAnyPart = LadderPartItem.collectedParts.Count > 0;
         if (hasAnyPart)
         {
-            string message = "[E] Instalar Pieza (" + installedParts + "/" + totalParts + ")";
+            string message = Loc.Format("interact_ladder_install", installedParts, totalParts);
             InteractionPromptUI.DrawPrompt(message, new Color(0.3f, 1f, 0.4f), showActionBadge: true);
         }
         else
         {
             int remaining = totalParts - installedParts;
-            string message = "Escalera Rota - Necesitas " + remaining + " pieza(s)";
+            string message = Loc.Format("interact_ladder_broken_need", remaining);
             InteractionPromptUI.DrawPrompt(message, new Color(1f, 0.4f, 0.3f), showActionBadge: false);
         }
     }

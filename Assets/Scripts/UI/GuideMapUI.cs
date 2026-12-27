@@ -264,7 +264,7 @@ public class GuideMapUI : MonoBehaviour
                 fallbackStyle.fontSize = 24;
                 fallbackStyle.alignment = TextAnchor.MiddleCenter;
                 fallbackStyle.normal.textColor = Color.yellow;
-                GUI.Label(new Rect(mapX, mapY, mapW, mapH), "GUÍA DE SUPERVIVENCIA (Cargando Mapa...)", fallbackStyle);
+                GUI.Label(new Rect(mapX, mapY, mapW, mapH), Loc.Get("hud_survival_guide_loading"), fallbackStyle);
             }
 
             // Encabezado superior
@@ -274,7 +274,7 @@ public class GuideMapUI : MonoBehaviour
             headerStyle.alignment = TextAnchor.MiddleCenter;
             headerStyle.normal.textColor = new Color(0.95f, 0.85f, 0.6f);
 
-            GUI.Label(new Rect(0, mapY - 45f, Screen.width, 35f), "• GUÍA DE SUPERVIVENCIA •", headerStyle);
+            GUI.Label(new Rect(0, mapY - 45f, Screen.width, 35f), Loc.Get("hud_survival_guide_title"), headerStyle);
 
             // Botón inferior para cerrar
             GUIStyle closeBtnStyle = new GUIStyle(GUI.skin.button);

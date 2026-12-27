@@ -67,6 +67,17 @@ public class PlayerMonologueManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Muestra un diálogo localizado directamente desde Localization.csv usando su clave.
+    /// </summary>
+    public static void ShowLocalized(string key, float duration = 4.5f, params object[] args)
+    {
+        string translated = (args != null && args.Length > 0)
+            ? Loc.Format(key, args)
+            : Loc.Get(key);
+        ShowDialogue(translated, duration);
+    }
+
     public static void HideDialogue()
     {
         if (Instance != null)

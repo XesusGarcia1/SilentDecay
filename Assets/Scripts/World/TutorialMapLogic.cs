@@ -515,33 +515,104 @@ public class TutorialMapLogic : MonoBehaviour
         if (isVictoryActive) return;
         isVictoryActive = true;
         currentStep = 5;
+
+        // Congelar inmediatamente el movimiento, la cámara y los controles táctiles antes de la transición
+        FreezePlayerForVictory();
+
         StartCoroutine(VictorySequenceRoutine());
     }
 
+    private void FreezePlayerForVictory()
+    {
+        // Cerrar libreta o keypad si estuvieran abiertos
+        if (NotepadUIManager.Instance != null && NotepadUIManager.IsOpen)
+        {
+            NotepadUIManager.Instance.CloseNotepad();
+        }
+        if (KeypadController.AnyKeypadOpen)
+        {
+            KeypadController.ActiveOpenKeypad.CloseKeypad();
+        }
+
+        // Congelar controlador de primera persona e inputs del jugador
+        var fpc = FindFirstObjectByType<StarterAssets.FirstPersonController>();
+        if (fpc != null)
+        {
+            fpc.enabled = false;
+            var audioSrc = fpc.GetComponent<AudioSource>();
+            if (audioSrc != null) audioSrc.Stop();
+        }
+
+        var inputs = FindFirstObjectByType<StarterAssets.StarterAssetsInputs>();
+        if (inputs != null)
+        {
+            inputs.move = Vector2.zero;
+            inputs.look = Vector2.zero;
+            inputs.sprint = false;
+            inputs.cursorLocked = false;
+            inputs.cursorInputForLook = false;
+        }
+
+        // Ocultar controles táctiles de celular para que la pantalla final se vea limpia
+        var mobileCanvas = FindFirstObjectByType<StarterAssets.UICanvasControllerInput>();
+        if (mobileCanvas != null)
+        {
+            mobileCanvas.gameObject.SetActive(false);
+        }
+
+        MobileInput.ePressed = false;
+        MobileInput.ePressedDown = false;
+        MobileInput.fPressed = false;
+        MobileInput.fPressedDown = false;
+        MobileInput.SetCursorState(false);
+
+        // Congelar el tiempo del juego inmediatamente
+        Time.timeScale = 0f;
+    }
+
     private float victoryFadeAlpha = 0f;
+    private float victoryContentAlpha = 0f;
+    private MenuStyles victoryMenuStyles;
+    private GUIStyle vicTagStyle;
+    private GUIStyle vicTitleStyle;
+    private GUIStyle vicTitleShadowStyle;
+    private GUIStyle vicIntroStyle;
+    private GUIStyle vicLevelsStyle;
+    private GUIStyle vicOutroStyle;
 
     private IEnumerator VictorySequenceRoutine()
     {
-        Time.timeScale = 1f;
-
         // Ocultar monólogos o banners secundarios
         if (PlayerMonologueManager.Instance != null)
         {
             PlayerMonologueManager.HideDialogue();
         }
 
-        // 1. Transición suave de oscurecimiento (fade out) de 2.5 segundos
-        float elapsed = 0f;
-        float fadeDuration = 2.2f;
+        victoryFadeAlpha = 0f;
+        victoryContentAlpha = 0f;
 
+        // 1. Fundido cinematográfico suave a negro (usando unscaledDeltaTime ya que el juego está congelado)
+        float elapsed = 0f;
+        float fadeDuration = 1.4f;
         while (elapsed < fadeDuration)
         {
-            elapsed += Time.deltaTime;
-            victoryFadeAlpha = Mathf.Clamp01(elapsed / fadeDuration);
+            elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            victoryFadeAlpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / fadeDuration));
             yield return null;
         }
-
         victoryFadeAlpha = 1.0f;
+
+        // 2. Entrada suave del contenido de la tarjeta final
+        float contentElapsed = 0f;
+        float contentDuration = 0.65f;
+        while (contentElapsed < contentDuration)
+        {
+            contentElapsed += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            victoryContentAlpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(contentElapsed / contentDuration));
+            yield return null;
+        }
+        victoryContentAlpha = 1.0f;
+
         MobileInput.SetCursorState(false);
     }
 
@@ -753,80 +824,201 @@ public class TutorialMapLogic : MonoBehaviour
         }
     }
 
+    private void EnsureVictoryStyles()
+    {
+        if (victoryMenuStyles != null) return;
+
+        Texture2D btnNorm = Resources.Load<Texture2D>("Texturas/UI/Btn_Normal");
+        Texture2D btnHov  = Resources.Load<Texture2D>("Texturas/UI/Btn_Hover");
+        victoryMenuStyles = new MenuStyles(btnNorm, btnHov);
+
+        vicTagStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize  = 18,
+            fontStyle = FontStyle.Bold
+        };
+        vicTagStyle.normal.textColor = new Color(0.82f, 0.18f, 0.18f, 0.95f);
+
+        vicTitleStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize  = 54,
+            fontStyle = FontStyle.Bold
+        };
+        vicTitleStyle.normal.textColor = new Color(0.96f, 0.96f, 0.97f);
+
+        vicTitleShadowStyle = new GUIStyle(vicTitleStyle);
+        vicTitleShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.9f);
+
+        vicIntroStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize  = 24,
+            fontStyle = FontStyle.Normal,
+            wordWrap  = true
+        };
+        vicIntroStyle.normal.textColor = new Color(0.84f, 0.86f, 0.90f);
+
+        vicLevelsStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontSize  = 22,
+            fontStyle = FontStyle.Normal,
+            wordWrap  = true
+        };
+        vicLevelsStyle.normal.textColor = new Color(0.90f, 0.92f, 0.95f);
+
+        vicOutroStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize  = 22,
+            fontStyle = FontStyle.Italic,
+            wordWrap  = true
+        };
+        vicOutroStyle.normal.textColor = new Color(0.95f, 0.80f, 0.42f);
+    }
+
     private void DrawVictoryScreen()
     {
-        float sWidth = Screen.width;
-        float sHeight = Screen.height;
+        EnsureVictoryStyles();
 
-        // 1. Capa de oscurecimiento total (Fondo cinematográfico)
-        GUI.color = new Color(0.02f, 0.03f, 0.05f, victoryFadeAlpha);
-        GUI.DrawTexture(new Rect(0, 0, sWidth, sHeight), Texture2D.whiteTexture);
-        GUI.color = Color.white;
+        // 1. Capa de oscurecimiento cinematográfico a pantalla completa
+        Color prevColor = GUI.color;
+        GUI.color = new Color(0.015f, 0.015f, 0.02f, victoryFadeAlpha);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
 
-        if (victoryFadeAlpha < 0.95f) return;
+        // Scanlines CRT muy sutiles de estética VHS
+        if (victoryFadeAlpha > 0.3f)
+        {
+            GUI.color = new Color(0f, 0f, 0f, 0.22f * victoryFadeAlpha);
+            for (float y = 0f; y < Screen.height; y += 6f)
+            {
+                GUI.DrawTexture(new Rect(0f, y, Screen.width, 2f), Texture2D.whiteTexture);
+            }
+        }
 
-        // 2. Título Principal (Verde Esmeralda Centrado)
-        GUIStyle titleSt = new GUIStyle(GUI.skin.label);
-        titleSt.alignment = TextAnchor.MiddleCenter;
-        titleSt.fontStyle = FontStyle.Bold;
-        titleSt.fontSize = Mathf.RoundToInt(sHeight * 0.055f);
-        titleSt.normal.textColor = new Color(0.25f, 0.95f, 0.45f);
+        if (victoryContentAlpha <= 0.01f)
+        {
+            GUI.color = prevColor;
+            return;
+        }
 
+        // 2. Escalado uniforme 1920x1080 (nítido y proporcional en PC y celulares 20:9)
+        PlatformUI.GetUniformVirtualCanvas(1920f, 1080f, out float scale, out float vW, out float vH);
+        Matrix4x4 oldMat = GUI.matrix;
+        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+
+        GUI.color = new Color(1f, 1f, 1f, victoryContentAlpha);
+
+        // 3. Esquinas tipo visor VHS
+        float bOff = 48f;
+        float bLen = 44f;
+        float bThk = 3f;
+        GUI.color = new Color(0.85f, 0.85f, 0.88f, 0.35f * victoryContentAlpha);
+        // Top-Left
+        GUI.DrawTexture(new Rect(bOff, bOff, bLen, bThk), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(bOff, bOff, bThk, bLen), Texture2D.whiteTexture);
+        // Top-Right
+        GUI.DrawTexture(new Rect(vW - bOff - bLen, bOff, bLen, bThk), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(vW - bOff - bThk, bOff, bThk, bLen), Texture2D.whiteTexture);
+        // Bottom-Left
+        GUI.DrawTexture(new Rect(bOff, vH - bOff - bThk, bLen, bThk), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(bOff, vH - bOff - bLen, bThk, bLen), Texture2D.whiteTexture);
+        // Bottom-Right
+        GUI.DrawTexture(new Rect(vW - bOff - bLen, vH - bOff - bThk, bLen, bThk), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(vW - bOff - bThk, vH - bOff - bLen, bThk, bLen), Texture2D.whiteTexture);
+
+        // 4. Tarjeta principal centrada estilo dossier VHS
+        float cardW = Mathf.Min(1180f, vW - 140f);
+        float cardH = 820f;
+        float cardX = (vW - cardW) * 0.5f;
+        float cardY = (vH - cardH) * 0.5f;
+        Rect mainCard = new Rect(cardX, cardY, cardW, cardH);
+
+        // Fondo oscuro elegante con marco metálico + franja superior carmesí
+        GUI.color = new Color(0.05f, 0.05f, 0.065f, 0.94f * victoryContentAlpha);
+        GUI.DrawTexture(mainCard, Texture2D.whiteTexture);
+
+        GUI.color = new Color(0.75f, 0.10f, 0.10f, 0.85f * victoryContentAlpha);
+        GUI.DrawTexture(new Rect(mainCard.x, mainCard.y, mainCard.width, 4f), Texture2D.whiteTexture);
+
+        GUI.color = new Color(0.40f, 0.38f, 0.40f, 0.45f * victoryContentAlpha);
+        GUI.DrawTexture(new Rect(mainCard.x, mainCard.y + mainCard.height - 2f, mainCard.width, 2f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(mainCard.x, mainCard.y, 2f, mainCard.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(mainCard.x + mainCard.width - 2f, mainCard.y, 2f, mainCard.height), Texture2D.whiteTexture);
+
+        GUI.color = new Color(1f, 1f, 1f, victoryContentAlpha);
+
+        GUILayout.BeginArea(new Rect(mainCard.x + 56f, mainCard.y + 36f, mainCard.width - 112f, mainCard.height - 72f));
+
+        // Etiqueta superior VHS
+        GUILayout.Label("•  VHS-DECAY  |  TRAINING ARCHIVE COMPLETE  •", vicTagStyle, GUILayout.Height(28));
+        GUILayout.Space(8);
+
+        // Título principal con sombra
         string winTitle = Loc("tut_win_title", "¡TUTORIAL COMPLETADO!");
-        GUI.Label(new Rect(0, sHeight * 0.08f, sWidth, sHeight * 0.10f), winTitle, titleSt);
+        Rect titleRect = GUILayoutUtility.GetRect(cardW - 112f, 68f);
+        GUI.Label(new Rect(titleRect.x + 3f, titleRect.y + 3f, titleRect.width, titleRect.height), winTitle, vicTitleShadowStyle);
+        GUI.Label(titleRect, winTitle, vicTitleStyle);
 
-        // 3. Párrafo 1: Introducción (Blanco Azulado Centrado)
-        GUIStyle introSt = new GUIStyle(GUI.skin.label);
-        introSt.alignment = TextAnchor.MiddleCenter;
-        introSt.fontStyle = FontStyle.Normal;
-        introSt.fontSize = Mathf.RoundToInt(sHeight * 0.028f);
-        introSt.normal.textColor = new Color(0.85f, 0.90f, 0.95f);
-        introSt.wordWrap = true;
+        GUILayout.Space(12);
 
+        // Línea divisoria sutil
+        Rect divRect = GUILayoutUtility.GetRect(cardW - 112f, 2f);
+        GUI.color = new Color(0.75f, 0.12f, 0.12f, 0.50f * victoryContentAlpha);
+        GUI.DrawTexture(new Rect(divRect.x + divRect.width * 0.18f, divRect.y, divRect.width * 0.64f, 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 1f, 1f, victoryContentAlpha);
+
+        GUILayout.Space(18);
+
+        // Párrafo de introducción
         string introText = Loc("tut_win_intro", "Has aprendido las mecánicas fundamentales de energía, fusibles y claves de acceso.");
-        GUI.Label(new Rect(sWidth * 0.08f, sHeight * 0.20f, sWidth * 0.84f, sHeight * 0.10f), introText, introSt);
+        GUILayout.Label(introText, vicIntroStyle, GUILayout.Height(66));
 
-        // 4. Párrafo 2: Niveles (Cyan Claro Centrado en Tarjeta de Presentación)
-        Rect cardRect = new Rect(sWidth * 0.06f, sHeight * 0.32f, sWidth * 0.88f, sHeight * 0.36f);
-        GUI.color = new Color(0.05f, 0.10f, 0.16f, 0.90f);
-        GUI.Box(cardRect, GUIContent.none);
-        GUI.color = Color.white;
+        GUILayout.Space(16);
 
-        GUIStyle levelSt = new GUIStyle(GUI.skin.label);
-        levelSt.alignment = TextAnchor.MiddleCenter;
-        levelSt.fontSize = Mathf.RoundToInt(sHeight * 0.026f);
-        levelSt.fontStyle = FontStyle.Bold;
-        levelSt.normal.textColor = new Color(0.35f, 0.92f, 1f);
-        levelSt.wordWrap = true;
+        // Sub-tarjeta de expediente de capítulos con acento lateral carmesí
+        Rect dossierRect = GUILayoutUtility.GetRect(cardW - 112f, 275f);
+        GUI.color = new Color(0.025f, 0.028f, 0.038f, 0.92f * victoryContentAlpha);
+        GUI.DrawTexture(dossierRect, Texture2D.whiteTexture);
 
+        GUI.color = new Color(0.75f, 0.12f, 0.12f, 0.85f * victoryContentAlpha);
+        GUI.DrawTexture(new Rect(dossierRect.x, dossierRect.y, 5f, dossierRect.height), Texture2D.whiteTexture);
+
+        GUI.color = new Color(0.32f, 0.34f, 0.38f, 0.40f * victoryContentAlpha);
+        GUI.DrawTexture(new Rect(dossierRect.x, dossierRect.y, dossierRect.width, 1.5f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(dossierRect.x, dossierRect.y + dossierRect.height - 1.5f, dossierRect.width, 1.5f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(dossierRect.x + dossierRect.width - 1.5f, dossierRect.y, 1.5f, dossierRect.height), Texture2D.whiteTexture);
+
+        GUI.color = new Color(1f, 1f, 1f, victoryContentAlpha);
         string levelText = Loc("tut_win_levels", "Nivel 1 (Hospital): Subgeneradores, Caja de Fusibles, Tarjeta y Ascensor.\n\nNivel 2 (Túneles): Generadores principales, Consola de Bombeo y Trampilla.\n\nNivel 3 y posteriores: Desafíos únicos de exploración y supervivencia.");
-        GUI.Label(new Rect(cardRect.x + 20f, cardRect.y + 15f, cardRect.width - 40f, cardRect.height - 30f), levelText, levelSt);
+        GUI.Label(new Rect(dossierRect.x + 32f, dossierRect.y + 18f, dossierRect.width - 56f, dossierRect.height - 36f), levelText, vicLevelsStyle);
 
-        // 5. Párrafo 3: Cierre (Amarillo suave Centrado)
-        GUIStyle outroSt = new GUIStyle(GUI.skin.label);
-        outroSt.alignment = TextAnchor.MiddleCenter;
-        outroSt.fontStyle = FontStyle.Italic;
-        outroSt.fontSize = Mathf.RoundToInt(sHeight * 0.027f);
-        outroSt.normal.textColor = new Color(1.0f, 0.88f, 0.35f);
-        outroSt.wordWrap = true;
+        GUILayout.Space(22);
 
+        // Frase de cierre en ámbar suave
         string outroText = Loc("tut_win_outro", "Cada nivel tiene sus propias mecánicas, ¡pero el objetivo de supervivencia es el mismo!");
-        GUI.Label(new Rect(sWidth * 0.08f, sHeight * 0.70f, sWidth * 0.84f, sHeight * 0.08f), outroText, outroSt);
+        GUILayout.Label(outroText, vicOutroStyle, GUILayout.Height(58));
 
-        // 6. Botón Volver al Menú Principal (Centrado abajo)
-        GUIStyle btnStyle = new GUIStyle(GUI.skin.button);
-        btnStyle.fontSize = Mathf.RoundToInt(sHeight * 0.034f);
-        btnStyle.fontStyle = FontStyle.Bold;
-        btnStyle.alignment = TextAnchor.MiddleCenter;
+        GUILayout.FlexibleSpace();
 
+        // Botón Volver al Menú Principal con estilo PrimaryButton (textura grunge VHS + respuesta 1 toque)
         string btnText = Loc("tut_btn_menu", "VOLVER AL MENÚ PRINCIPAL");
-        float btnW = sWidth * 0.46f;
-        float btnH = sHeight * 0.09f;
-        if (GUI.Button(new Rect((sWidth - btnW) / 2f, sHeight * 0.80f, btnW, btnH), btnText, btnStyle))
+        GUILayout.BeginHorizontal();
+        GUILayout.FlexibleSpace();
+        if (MenuStyles.DrawButton(btnText, victoryMenuStyles.PrimaryButton, victoryContentAlpha > 0.8f, GUILayout.Width(540f), GUILayout.Height(72f)))
         {
             Time.timeScale = 1f;
             UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
         }
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+
+        GUILayout.EndArea();
+
+        GUI.matrix = oldMat;
+        GUI.color = prevColor;
     }
 
     private string Loc(string key, string fallback)

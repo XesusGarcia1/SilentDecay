@@ -109,7 +109,7 @@ public class MetalKeyItem : MonoBehaviour
         PowerBox pBox = FindObjectOfType<PowerBox>();
         if (pBox != null)
         {
-            pBox.ShowMessage("Llave obtenida. Ahora puedes abrir puertas bloqueadas.", new Color(0.9f, 0.8f, 0.1f), 4.0f);
+            pBox.ShowMessage(Loc.Get("msg_metal_key_picked"), new Color(0.9f, 0.8f, 0.1f), 4.0f);
         }
 
         AudioClip pickupSound = Resources.Load<AudioClip>("Audio/MannequinCourtyardMap/SoundKeys");

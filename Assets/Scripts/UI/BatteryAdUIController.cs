@@ -215,8 +215,8 @@ namespace SilentDecay.UI
             bubbleTextStyle.normal.textColor = new Color(1f, 0.92f, 0.3f);
             bubbleTextStyle.alignment = TextAnchor.MiddleCenter;
 
-            // 4. Interacción al pulsar la Burbuja Flotante
-            string label = "🔋 RECARGAR 📺";
+            // 4. Interacción al pulsar la Burbuja Flotante (localizada y sin emojis incompatibles)
+            string label = Loc.Get("ad_recharge_battery");
             if (GUI.Button(bubbleRect, label, bubbleTextStyle))
             {
                 OnRechargeButtonPressed();

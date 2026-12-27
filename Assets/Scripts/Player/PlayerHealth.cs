@@ -665,7 +665,7 @@ public class PlayerHealth : MonoBehaviour
                         GUIStyle adButtonStyle = new GUIStyle(buttonStyle);
                         adButtonStyle.normal.textColor = isAdReady ? new Color(1f, 0.85f, 0.2f) : Color.gray; // Dorado si listo
 
-                        string reviveAdText = isAdReady ? "📺 REVIVIR (ANUNCIO)" : "📺 CARGANDO ANUNCIO...";
+                        string reviveAdText = isAdReady ? Loc.Get("ad_revive_ready") : Loc.Get("ad_revive_loading");
                         
                         if (GUI.Button(adReviveRect, reviveAdText, adButtonStyle) && isAdReady)
                         {

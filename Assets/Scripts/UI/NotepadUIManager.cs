@@ -703,7 +703,7 @@ public class NotepadUIManager : MonoBehaviour
             pTagStyle.fontStyle = FontStyle.Bold;
             pTagStyle.alignment = TextAnchor.MiddleCenter;
             pTagStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(px - 5, py - 5, 10, 10), "TÚ", pTagStyle);
+            GUI.Label(new Rect(px - 5, py - 5, 10, 10), Loc.Get("notepad_you_marker"), pTagStyle);
         }
 
         GUI.EndGroup();
@@ -779,7 +779,7 @@ public class NotepadUIManager : MonoBehaviour
             pTagStyle.fontStyle = FontStyle.Bold;
             pTagStyle.alignment = TextAnchor.MiddleCenter;
             pTagStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(px - 5, py - 5, 10, 10), "TÚ", pTagStyle);
+            GUI.Label(new Rect(px - 5, py - 5, 10, 10), Loc.Get("notepad_you_marker"), pTagStyle);
         }
 
         GUI.EndGroup();
@@ -872,7 +872,7 @@ public class NotepadUIManager : MonoBehaviour
             GUIStyle btnStyle = new GUIStyle(GUI.skin.button);
             btnStyle.fontSize = 12;
             
-            if (GUILayout.Button("Ver más", btnStyle, GUILayout.Width(100), GUILayout.Height(30)))
+            if (GUILayout.Button(Loc.Get("notepad_read_more"), btnStyle, GUILayout.Width(100), GUILayout.Height(30)))
             {
                 // Reproducir sonido de papel en la cámara
                 AudioClip pickupSound = Resources.Load<AudioClip>("Audio/Hospital/Nota_Grab");
@@ -978,16 +978,20 @@ public class NotepadUIManager : MonoBehaviour
         bool canClose = (Time.unscaledTime - openTime) > 0.3f;
         bool closePressed = false;
         
+        string closeBtnText = PlatformUI.IsMobile
+            ? Loc.Get("notepad_close")
+            : $"{Loc.Get("notepad_close")} [E]";
+
         if (canClose)
         {
-            if (GUI.Button(closeBtnRect, "Cerrar [E]", closeStyle) || Input.GetKeyDown(KeyCode.E) || MobileInput.GetKeyDown(KeyCode.E))
+            if (GUI.Button(closeBtnRect, closeBtnText, closeStyle) || Input.GetKeyDown(KeyCode.E) || MobileInput.GetKeyDown(KeyCode.E))
             {
                 closePressed = true;
             }
         }
         else
         {
-            GUI.Button(closeBtnRect, "Cerrar [E]", closeStyle);
+            GUI.Button(closeBtnRect, closeBtnText, closeStyle);
         }
 
         if (closePressed)
