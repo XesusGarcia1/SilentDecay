@@ -71,6 +71,8 @@ public class GuideMapUI : MonoBehaviour
 
     private bool ShouldSuppressMapUI()
     {
+        if (HUDVisibility.ShouldHideGameplayHUD()) return true;
+
         // Si el juego está pausado por el PauseMenuManager (TimeScale 0 y en pausa de opciones)
         if (PauseMenuManager.Instance != null && PauseMenuManager.Instance.IsGamePaused && !isOpen) return true;
 

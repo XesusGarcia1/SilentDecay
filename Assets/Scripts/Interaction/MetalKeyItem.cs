@@ -10,6 +10,9 @@ public class MetalKeyItem : MonoBehaviour
     
     private Transform playerTransform;
     private bool playerNear = false;
+    private Renderer[] itemRenderers;
+    private ModularHospital.ModularHospitalGenerator cachedModGen;
+    private bool checkedModGen = false;
     
     // Inventario global para llaves específicas
     public static System.Collections.Generic.HashSet<string> collectedKeys = new System.Collections.Generic.HashSet<string>();
@@ -62,6 +65,49 @@ public class MetalKeyItem : MonoBehaviour
         {
             sphere.radius = 0.4f;
         }
+
+        InitSubtleGlow();
+    }
+
+    void InitSubtleGlow()
+    {
+        itemRenderers = GetComponentsInChildren<Renderer>(true);
+        if (itemRenderers == null) return;
+        for (int i = 0; i < itemRenderers.Length; i++)
+        {
+            if (itemRenderers[i] == null) continue;
+            Material[] mats = itemRenderers[i].materials;
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (mats[m] != null && mats[m].HasProperty("_EmissionColor"))
+                {
+                    mats[m].EnableKeyword("_EMISSION");
+                    mats[m].SetColor("_EmissionColor", new Color(0.14f, 0.12f, 0.07f));
+                }
+            }
+        }
+    }
+
+    void UpdateSubtleGlow()
+    {
+        if (itemRenderers == null || itemRenderers.Length == 0 || Camera.main == null) return;
+        float dist = Vector3.Distance(Camera.main.transform.position, transform.position);
+        float proximity = Mathf.Clamp01(1f - (dist - 2.5f) / 8.5f);
+        float pulse = 0.80f + 0.20f * Mathf.Sin(Time.time * 2.4f);
+        Color glow = new Color(0.32f, 0.26f, 0.14f) * (pulse * Mathf.Lerp(0.25f, 1.0f, proximity));
+
+        for (int i = 0; i < itemRenderers.Length; i++)
+        {
+            if (itemRenderers[i] == null) continue;
+            Material[] mats = itemRenderers[i].materials;
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (mats[m] != null && mats[m].HasProperty("_EmissionColor"))
+                {
+                    mats[m].SetColor("_EmissionColor", glow);
+                }
+            }
+        }
     }
 
     void FindPlayer()
@@ -80,11 +126,16 @@ public class MetalKeyItem : MonoBehaviour
 
     void Update()
     {
-        var modGen = FindObjectOfType<ModularHospital.ModularHospitalGenerator>();
-        if (modGen != null && modGen.isMenuMode) return;
+        if (!checkedModGen)
+        {
+            checkedModGen = true;
+            cachedModGen = FindFirstObjectByType<ModularHospital.ModularHospitalGenerator>();
+        }
+        if (cachedModGen != null && cachedModGen.isMenuMode) return;
 
         if (playerTransform == null) FindPlayer();
 
+        UpdateSubtleGlow();
         playerNear = InteractionFocusManager.IsFocused(gameObject, interactDistance);
     }
 

@@ -83,6 +83,9 @@ public class NotepadUIManager : MonoBehaviour
 
     private bool ShouldSuppressNotepadUI()
     {
+        // 0. Ocultar en pantallas de carga, menús, muerte/respawn y pantallas finales de cualquier mapa
+        if (HUDVisibility.ShouldHideGameplayHUD()) return true;
+
         // 1. Si el juego está pausado
         if (Time.timeScale == 0f) return true;
 
@@ -284,6 +287,8 @@ public class NotepadUIManager : MonoBehaviour
 
     void OnGUI()
     {
+        if (HUDVisibility.ShouldHideGameplayHUD()) return;
+
         if (isReadingFullscreen)
         {
             DrawFullscreenReadingFromNotepad();

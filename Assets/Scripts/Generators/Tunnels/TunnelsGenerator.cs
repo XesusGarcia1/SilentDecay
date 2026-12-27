@@ -70,6 +70,8 @@ public partial class TunnelsGenerator : MonoBehaviour
     private int activatedSubGenCount = 0;
     private GameObject activeConsoleObj;
     private GameObject activeHatchObj;
+    private Renderer[] consoleRenderers;
+    private Renderer[] hatchRenderers;
     private AudioSource pumpAudioSource;
     private AudioSource ambientMusicSource;
     private float currentDrainageTime = 0f;
@@ -83,6 +85,7 @@ public partial class TunnelsGenerator : MonoBehaviour
     private bool exitReached = false;
 
     public bool IsVictoryActive => exitReached || victoryStep > 0;
+    public int ActivatedSubGenCount => activatedSubGenCount;
 
     public float VictoryFadeAlpha
     {
@@ -329,6 +332,7 @@ public partial class TunnelsGenerator : MonoBehaviour
             {
                 activeConsoleObj = candidates[i];
                 activeConsoleObj.SetActive(true);
+                SetupConsoleGlow(activeConsoleObj);
                 Debug.Log($"[TunnelsGenerator] 🎛️ Consola de Bombeo ACTIVA elegida en {activeConsoleObj.transform.position}");
             }
             else
@@ -401,6 +405,7 @@ public partial class TunnelsGenerator : MonoBehaviour
                 }
 
                 worldExitPointPos = activeHatchObj.transform.position;
+                SetupHatchGlow(activeHatchObj);
                 Debug.Log($"[TunnelsGenerator] 🚪 Escotilla de Salida ACTIVA en {worldExitPointPos}");
             }
             else
@@ -614,6 +619,7 @@ public partial class TunnelsGenerator : MonoBehaviour
 
     private void Update()
     {
+        UpdateObjectiveGlows();
         CheckConsoleInteraction();
 
         // Centrar continuamente la posición X,Z del agua en el jugador para 100% cobertura del mapa
@@ -731,18 +737,117 @@ public partial class TunnelsGenerator : MonoBehaviour
             waterPlaneObj.transform.position = new Vector3(waterPlaneObj.transform.position.x, -500f, waterPlaneObj.transform.position.z);
         }
 
-        if (activeHatchObj != null)
-        {
-            Renderer rend = activeHatchObj.GetComponent<Renderer>();
-            if (rend != null && rend.material != null)
-            {
-                rend.material.color = Color.green;
-                if (rend.material.HasProperty("_EmissionColor"))
-                    rend.material.SetColor("_EmissionColor", Color.green * 3f);
-            }
-        }
+        // Actualizar brillo sutil de la escotilla al abrirse (conservando su textura original)
+        UpdateObjectiveGlows();
 
         PlayerMonologueManager.ShowLocalized("monologue_tunnels_water_drained", 5.0f);
+    }
+
+    private void SetupConsoleGlow(GameObject consoleObj)
+    {
+        if (consoleObj == null) return;
+        consoleRenderers = consoleObj.GetComponentsInChildren<Renderer>(true);
+        EnableEmissionOnRenderers(consoleRenderers);
+        UpdateObjectiveGlows();
+    }
+
+    private void SetupHatchGlow(GameObject hatchObj)
+    {
+        if (hatchObj == null) return;
+        hatchRenderers = hatchObj.GetComponentsInChildren<Renderer>(true);
+        EnableEmissionOnRenderers(hatchRenderers);
+        UpdateObjectiveGlows();
+    }
+
+    private static void EnableEmissionOnRenderers(Renderer[] rends)
+    {
+        if (rends == null) return;
+        for (int i = 0; i < rends.Length; i++)
+        {
+            if (rends[i] == null) continue;
+            Material[] mats = rends[i].materials;
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (mats[m] != null && mats[m].HasProperty("_EmissionColor"))
+                {
+                    mats[m].EnableKeyword("_EMISSION");
+                }
+            }
+        }
+    }
+
+    private static void ApplyEmissionToRenderers(Renderer[] rends, Color emission)
+    {
+        if (rends == null) return;
+        for (int i = 0; i < rends.Length; i++)
+        {
+            if (rends[i] == null) continue;
+            Material[] mats = rends[i].materials;
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (mats[m] != null && mats[m].HasProperty("_EmissionColor"))
+                {
+                    mats[m].SetColor("_EmissionColor", emission);
+                }
+            }
+        }
+    }
+
+    private void UpdateObjectiveGlows()
+    {
+        Vector3 refPos = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+        bool hasRef = Camera.main != null;
+
+        if (activeConsoleObj != null && consoleRenderers != null && consoleRenderers.Length > 0)
+        {
+            float dist = hasRef ? Vector3.Distance(refPos, activeConsoleObj.transform.position) : 0f;
+            float proximity = hasRef ? Mathf.Clamp01(1f - (dist - 6f) / 14f) : 1f;
+            float pulse = 0.82f + 0.18f * Mathf.Sin(Time.time * 2.2f);
+
+            Color baseGlow;
+            if (escapeState == EscapeState.Draining)
+            {
+                // Bomba trabajando: brillo cálido muy sutil
+                baseGlow = new Color(0.24f, 0.11f, 0.08f) * pulse;
+            }
+            else if (escapeState == EscapeState.Ready)
+            {
+                // Ya completada: brillo mínimo residual
+                baseGlow = new Color(0.06f, 0.09f, 0.06f);
+            }
+            else if (activatedSubGenCount >= 3)
+            {
+                // Lista para activar: resplandor suave y claro sobre el propio modelo
+                baseGlow = new Color(0.24f, 0.28f, 0.24f) * (0.85f + 0.25f * Mathf.Sin(Time.time * 2.8f));
+            }
+            else
+            {
+                // Aún sin energía suficiente: brillo apenas perceptible al acercarse
+                baseGlow = new Color(0.13f, 0.12f, 0.10f) * pulse;
+            }
+
+            ApplyEmissionToRenderers(consoleRenderers, baseGlow * Mathf.Lerp(0.35f, 1.0f, proximity));
+        }
+
+        if (activeHatchObj != null && hatchRenderers != null && hatchRenderers.Length > 0)
+        {
+            float dist = hasRef ? Vector3.Distance(refPos, activeHatchObj.transform.position) : 0f;
+            float proximity = hasRef ? Mathf.Clamp01(1f - (dist - 8f) / 16f) : 1f;
+
+            if (escapeState == EscapeState.Ready)
+            {
+                // Escotilla abierta: brillo verdoso suave sobre la propia compuerta (sin perder textura)
+                float pulse = 0.85f + 0.30f * Mathf.Sin(Time.time * 3.0f);
+                Color readyGlow = new Color(0.16f, 0.38f, 0.20f) * pulse;
+                ApplyEmissionToRenderers(hatchRenderers, readyGlow * Mathf.Lerp(0.55f, 1.0f, proximity));
+            }
+            else
+            {
+                // Antes de drenar: brillo muy tenue solo al pasar cerca
+                Color idleGlow = new Color(0.10f, 0.10f, 0.09f);
+                ApplyEmissionToRenderers(hatchRenderers, idleGlow * proximity);
+            }
+        }
     }
 
     private void CheckHatchInteraction()
@@ -872,6 +977,7 @@ public partial class TunnelsGenerator : MonoBehaviour
         // ─── PANTALLA DE VICTORIA Y DESBLOQUEO (NIVEL 2: TÚNELES) ───────────────
         if (victoryStep > 0)
         {
+            GUI.depth = -250;
             if (fadeBlackTex == null)
             {
                 fadeBlackTex = MakeTex(2, 2, Color.black);
@@ -978,7 +1084,7 @@ public partial class TunnelsGenerator : MonoBehaviour
             return;
         }
 
-        if (Time.timeScale == 0f) return;
+        if (HUDVisibility.ShouldHideGameplayHUD() || Time.timeScale == 0f) return;
 
         DrawSubgeneratorsHUD();
 

@@ -57,6 +57,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
     private bool exitReached = false;
 
     public bool IsVictoryActive => exitReached || victoryStep > 0;
+    public int ActivatedSubGenCount => activatedSubGenCount;
 
     public float VictoryFadeAlpha
     {
@@ -904,7 +905,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
             return;
         }
 
-        if (Time.timeScale == 0f) return;
+        if (HUDVisibility.ShouldHideGameplayHUD() || Time.timeScale == 0f) return;
 
         DrawSubgeneratorsHUD();
 

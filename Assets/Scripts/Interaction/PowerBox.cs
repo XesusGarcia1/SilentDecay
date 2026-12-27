@@ -159,31 +159,29 @@ public class PowerBox : MonoBehaviour
             }
         }
 
-        // Lgica de la luz roja de fallo elctrico (Pulsante)
-        bool needsFuse = isPowerOut && (repairsCount >= maxFreeRepairs);
-        if (needsFuse)
+        // Lógica de luz piloto de la Caja de Fusibles (visible siempre para facilitar su ubicación)
+        if (faultLight == null)
         {
-            if (faultLight == null)
+            CreateFaultLight();
+        }
+
+        if (faultLight != null)
+        {
+            faultLight.enabled = true;
+            if (isPowerOut)
             {
-                CreateFaultLight();
+                // En cualquier apagón (desde el primero): luz roja de emergencia pulsante
+                faultLight.color = new Color(1.0f, 0.16f, 0.12f);
+                faultLight.range = 5.2f;
+                faultLight.intensity = 0.5f + Mathf.PingPong(Time.time * 2.8f, 1.8f);
             }
             else
             {
-                faultLight.enabled = true;
-                // Hacer que la luz roja pulse de forma ttrica (de 0 a 2 de intensidad)
-                faultLight.intensity = Mathf.PingPong(Time.time * 2.5f, 2.0f);
+                // Con energía activa: luz piloto verde tenue para ubicar la caja al explorar
+                faultLight.color = new Color(0.22f, 0.95f, 0.45f);
+                faultLight.range = 3.5f;
+                faultLight.intensity = 0.65f;
             }
-        }
-        else
-        {
-            if (faultLight != null && faultLight.enabled)
-            {
-                faultLight.enabled = false;
-            }
-        
-        // LEGACY REMOVED: HospitalMazeGenerator anti-softlock block
-        // (GetActiveFusesCount, SpawnEmergencyFuse, GetActiveBatteriesCount, SpawnEmergencyBattery
-        //  no longer exist on ModularHospital.ModularHospitalGenerator)
         }
     }
 
@@ -387,7 +385,8 @@ public class PowerBox : MonoBehaviour
                         string cName = curr.name.ToLower();
                         if (cName.Contains("ponit") || cName.Contains("pointslight") || cName.Contains("ponitslight") ||
                             cName.Contains("ambient") || cName.Contains("ambiente") ||
-                            cName.Contains("flashlight") || cName.Contains("linterna") || cName.Contains("player") || cName.Contains("generator"))
+                            cName.Contains("flashlight") || cName.Contains("linterna") || cName.Contains("player") || cName.Contains("generator") ||
+                            cName.Contains("powerbox") || cName.Contains("faultlight"))
                         {
                             isExempt = true;
                             break;
@@ -589,6 +588,9 @@ public class PowerBox : MonoBehaviour
 
     void OnGUI()
     {
+        // Ocultar en pantallas de carga, menús, muerte/respawn y pantallas finales
+        if (HUDVisibility.ShouldHideGameplayHUD()) return;
+
         // Ocultar si el juego está pausado (ej. leyendo una nota a pantalla completa)
         if (Time.timeScale == 0f) return;
 
@@ -599,8 +601,8 @@ public class PowerBox : MonoBehaviour
         ModularHospital.ModularHospitalGenerator generator = FindFirstObjectByType<ModularHospital.ModularHospitalGenerator>();
         if (generator != null && generator.isMenuMode) return;
 
-        // 0. Cartel de interacción cuando la mirilla enfoca directamente la Caja de Fusibles (distancia corta 2.2m)
-        if (InteractionFocusManager.IsFocused(gameObject, 2.2f))
+        // 0. Cartel de interacción cuando la mirilla enfoca directamente la Caja de Fusibles (distancia 3.2m)
+        if (InteractionFocusManager.IsFocused(gameObject, 3.2f))
         {
             string pbPrompt = LocalizationManager.Instance != null 
                 ? LocalizationManager.Instance.Get("interact_powerbox")

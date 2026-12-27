@@ -11,6 +11,8 @@ public class LoreNoteItem : MonoBehaviour
     public string noteBody = "Texto de historia...";
 
     public float interactDistance = 4.5f;
+    [Tooltip("Multiplicador sutil de tamaño visual para facilitar distinguir la nota en la oscuridad")]
+    public float visualScaleMultiplier = 1.30f;
 
     private Transform player;
     private bool playerNear = false;
@@ -23,12 +25,14 @@ public class LoreNoteItem : MonoBehaviour
     private GUIStyle titleStyle;
     private GUIStyle closeStyle;
     private Light glowLight;
+    private Renderer[] loreRenderers;
+    private bool visualEnhanced = false;
 
     void Start()
     {
         FindPlayer();
 
-        // 1. APLICAR TINTE DE MATERIAL ENVEJECIDO (OPCIÓN C)
+        // 1. Aumentar ligeramente el tamaño y aplicar tinte envejecido con emisión cálida sutil
         ApplyEnvejecidoMaterial();
 
         // Configurar colisionador
@@ -52,14 +56,30 @@ public class LoreNoteItem : MonoBehaviour
 
     private void ApplyEnvejecidoMaterial()
     {
-        // Obtener el renderizador del objeto o de sus hijos
-        Renderer rend = GetComponent<Renderer>();
-        if (rend == null) rend = GetComponentInChildren<Renderer>();
-
-        if (rend != null && rend.material != null)
+        if (!visualEnhanced)
         {
-            // Tinte amarillento/pergamino envejecido para diferenciarlo visualmente en 3D
-            rend.material.color = new Color(0.82f, 0.68f, 0.44f, 1.0f);
+            visualEnhanced = true;
+            if (visualScaleMultiplier > 1.01f)
+            {
+                transform.localScale = transform.localScale * visualScaleMultiplier;
+            }
+        }
+
+        loreRenderers = GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer rend in loreRenderers)
+        {
+            if (rend == null) continue;
+            rend.enabled = true;
+            if (rend.material != null)
+            {
+                // Tinte pergamino envejecido + emisión cálida muy sutil para distinguirse en la oscuridad
+                rend.material.color = new Color(0.86f, 0.72f, 0.48f, 1.0f);
+                rend.material.EnableKeyword("_EMISSION");
+                if (rend.material.HasProperty("_EmissionColor"))
+                {
+                    rend.material.SetColor("_EmissionColor", new Color(0.36f, 0.22f, 0.08f));
+                }
+            }
         }
     }
 
@@ -101,25 +121,61 @@ public class LoreNoteItem : MonoBehaviour
 
         if (player == null) FindPlayer();
 
-        float dist = player != null ? Vector3.Distance(transform.position, player.position) : 999f;
+        Camera cam = Camera.main;
+        Vector3 eyePos = cam != null ? cam.transform.position : (player != null ? player.position + Vector3.up * 1.5f : Vector3.zero);
+        float dist = Vector3.Distance(transform.position, eyePos);
+
+        // Pulso sutil de emisión cálida cuando el jugador está cerca (<= 9m)
+        if (loreRenderers != null && dist <= 9.0f)
+        {
+            float pulse = 0.30f + 0.18f * (0.5f + 0.5f * Mathf.Sin(Time.time * 2.1f));
+            Color emitCol = new Color(pulse, pulse * 0.62f, pulse * 0.24f);
+            foreach (Renderer r in loreRenderers)
+            {
+                if (r != null && r.material != null && r.material.HasProperty("_EmissionColor"))
+                {
+                    r.material.SetColor("_EmissionColor", emitCol);
+                }
+            }
+        }
+
         if (dist > interactDistance)
         {
             playerNear = false;
             return;
         }
 
-        // Mirilla de cámara con tolerancia limpia (SphereCast de 0.25m): exige estar mirando la nota
+        // Mirilla de cámara con tolerancia limpia (SphereCast de 0.26m) + verificación de paredes
         bool isHitDirectly = false;
-        Camera cam = Camera.main;
         if (cam != null)
         {
-            Ray ray = new Ray(cam.transform.position, cam.transform.forward);
-            RaycastHit hit;
-            if (Physics.SphereCast(ray, 0.25f, out hit, interactDistance))
+            int mask = ~LayerMask.GetMask("Player", "Ignore Raycast");
+            Ray ray = new Ray(eyePos, cam.transform.forward);
+            RaycastHit[] hits = Physics.SphereCastAll(ray, 0.26f, interactDistance, mask, QueryTriggerInteraction.Collide);
+            foreach (RaycastHit h in hits)
             {
-                if (hit.transform == transform || hit.transform.IsChildOf(transform) || transform.IsChildOf(hit.transform))
+                if (h.transform == transform || h.transform.IsChildOf(transform) || transform.IsChildOf(h.transform))
                 {
                     isHitDirectly = true;
+                    break;
+                }
+            }
+
+            if (isHitDirectly)
+            {
+                Vector3 dirToNote = (transform.position - eyePos).normalized;
+                RaycastHit wallHit;
+                if (Physics.Raycast(eyePos, dirToNote, out wallHit, Mathf.Max(0.1f, dist - 0.15f), mask, QueryTriggerInteraction.Ignore))
+                {
+                    bool isSelf = wallHit.transform == transform || wallHit.transform.IsChildOf(transform) || transform.IsChildOf(wallHit.transform);
+                    if (!isSelf && wallHit.normal.y < 0.7f)
+                    {
+                        string hn = wallHit.collider.name.ToLower();
+                        if (hn.Contains("wall") || hn.Contains("pared") || hn.Contains("door") || hn.Contains("puerta") || hn.Contains("pillar"))
+                        {
+                            isHitDirectly = false;
+                        }
+                    }
                 }
             }
         }
@@ -264,9 +320,8 @@ public class LoreNoteItem : MonoBehaviour
             return;
         }
 
-        // DIBUJAR MIRILLA / HUD DE INTERACCIÓN (OPCIÓN C)
-        bool isTarget = playerNear && InteractionFocusManager.IsFocused(gameObject, interactDistance);
-        if (!isTarget) return;
+        // DIBUJAR MIRILLA / HUD DE INTERACCIÓN
+        if (!playerNear || Time.timeScale == 0f || NotepadUIManager.IsOpen || KeypadController.AnyKeypadOpen) return;
 
         string interactionMsg = "[E] Examinar Registro / Diario";
         if (LocalizationManager.Instance != null)

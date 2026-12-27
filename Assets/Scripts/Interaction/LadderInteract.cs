@@ -15,6 +15,9 @@ public class LadderInteract : MonoBehaviour
     private bool isFullyRepaired = false;
     private bool playerInZone = false;
 
+    public int TotalParts => totalParts > 0 ? totalParts : (ladderComponents != null ? ladderComponents.Length : 0);
+    public bool IsFullyRepaired => isFullyRepaired;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {

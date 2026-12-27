@@ -176,11 +176,11 @@ tut_nb_3,"[*] ¡EXPLICACIÓN COMPLETADA!\nPresiona el botón 'Cerrar' para conti
 social_studio,JUEGOS,STUDIO,ESTÚDIO,СТУДИЯ
 social_artist,ARTISTA,ARTIST,ARTISTA,АРТИСТ
 monologue_fuse_respawn,Un fusible de repuesto ha aparecido en una de las camillas o muebles del hospital...,A spare fuse has appeared on one of the hospital stretchers or tables...,Um fusível reserva apareceu em uma das macas ou móveis do hospital...,Запасной предохранитель появился на одной из каталок или столов больницы...
-monologue_battery_respawn,Parece que ha aparecido una batería de repuesto en una de las camillas o muebles del hospital...,It looks like a spare battery has appeared on one of the hospital stretchers or tables...,Parece que uma bateria reserva apareceu em uma das macas ou móveis do hospital...,Похоже, запасная батарейка появилась на одной из каталок или столов больницы...
+monologue_battery_respawn,Parece que ha aparecido una batería de repuesto en una de las camillas o muebles del hospital...,It looks like a spare battery has appeared on one of the hospital stretchers or tables...,Parece que uma bateria reserva apareceu em uma das macas ou móveis do hospital...,"Похоже, запасная батарейка появилась на одной из каталок или столов больницы..."
 monologue_elev_out_of_service,Este ascensor está fuera de servicio. Debo buscar otro ascensor en el hospital...,This elevator is out of service. I need to find another elevator in the hospital...,Este elevador está fora de serviço. Preciso procurar outro elevador no hospital...,Этот лифт не работает. Мне нужно найти другой лифт в больнице...
 monologue_elev_no_power,No hay energía eléctrica en el panel. Necesito restaurar los fusibles de la subestación principal.,There is no power at the panel. I need to restore the fuses at the main breaker box.,Não há energia elétrica no painel. Preciso restaurar os fusíveis na caixa principal.,На панели нет питания. Нужно восстановить предохранители в главном щитке.
 monologue_elev_card_no_power,"La tarjeta fue aceptada, pero el ascensor sigue sin recibir electricidad.","The keycard was accepted, but the elevator still has no power.","O cartão foi aceito, mas o elevador continua sem eletricidade.","Ключ-карта принята, но в лифте всё ещё нет электричества."
-monologue_elev_need_card,Necesito la tarjeta de acceso de la oficina del director para llamar al ascensor...,I need the Director's Office keycard to call the elevator...,Preciso do cartão de acesso da sala do diretor para chamar o elevador...,Мне нужна ключ-карта из кабинета директора, чтобы вызвать лифт...
+monologue_elev_need_card,Necesito la tarjeta de acceso de la oficina del director para llamar al ascensor...,I need the Director's Office keycard to call the elevator...,Preciso do cartão de acesso da sala do diretor para chamar o elevador...,"Мне нужна ключ-карта из кабинета директора, чтобы вызвать лифт..."
 elev_prompt_out_of_service,Ascensor Fuera de Servicio,Elevator Out of Service,Elevador Fora de Serviço,Лифт не работает
 elev_end_title,FIN DE LA TRANSMISIÓN,END OF TRANSMISSION,FIM DA TRANSMISSÃO,КОНЕЦ ПЕРЕДАЧИ
 elev_end_subtitle,Lograste escapar del hospital en el elevador... por ahora.,You managed to escape the hospital in the elevator... for now.,Você conseguiu escapar do hospital pelo elevador... por enquanto.,Вам удалось сбежать из больницы на лифте... пока что.
@@ -207,3 +207,17 @@ notepad_read_more,Ver más,Read more,Ver mais,Читать
 ad_recharge_battery,RECARGAR (ANUNCIO),RECHARGE (AD),RECARREGAR (ANÚNCIO),ЗАРЯДИТЬ (РЕКЛАМА)
 ad_revive_ready,REVIVIR (ANUNCIO),REVIVE (AD),REVIVER (ANÚNCIO),ОЖИТЬ (РЕКЛАМА)
 ad_revive_loading,CARGANDO ANUNCIO...,LOADING AD...,CARREGANDO ANÚNCIO...,ЗАГРУЗКА РЕКЛАМЫ...
+obj_prefix,OBJETIVO,OBJECTIVE,OBJETIVO,ЦЕЛЬ
+obj_hosp_subgens,Activa los subgeneradores ({0}/{1}),Activate the sub-generators ({0}/{1}),Ative os subgeradores ({0}/{1}),Активируйте подгенераторы ({0}/{1})
+obj_hosp_fusebox,Restaura la caja de fusibles,Restore the main fuse box,Restaure a caixa de fusíveis,Восстановите щиток предохранителей
+obj_hosp_need_fuse,Busca un fusible de repuesto para la caja eléctrica,Find a spare fuse for the main fuse box,Encontre um fusível reserva para a caixa elétrica,Найдите запасной предохранитель для электрощитка
+obj_hosp_notes,Busca las notas del código ({0}/7),Find the code notes ({0}/7),Encontre as notas do código ({0}/7),Найдите записки с кодом ({0}/7)
+obj_hosp_office,Abre la Oficina del Director por la tarjeta,Unlock the Director's Office for the keycard,Abra o Escritório do Diretor pelo cartão,Откройте кабинет директора и возьмите ключ-карту
+obj_hosp_elevator,Escapa por el ascensor con la tarjeta,Escape via the elevator with the keycard,Escape pelo elevador com o cartão,Сбегите на лифте с ключ-картой
+obj_tunn_subgens,Activa los subgeneradores ({0}/3),Activate the sub-generators ({0}/3),Ative os subgeradores ({0}/3),Активируйте подгенераторы ({0}/3)
+obj_tunn_console,Activa la consola de bombeo,Activate the pump console,Ative o console de bombeamento,Активируйте насосную консоль
+obj_tunn_blackout,¡Apagón! Sobrevive hasta que vuelva la luz,Blackout! Survive until power returns,Apagão! Sobreviva até a energia voltar,Отключение света! Выживите до восстановления питания
+obj_depot_ladder,Busca piezas para reparar la escalera ({0}/{1}),Find parts to repair the ladder ({0}/{1}),Encontre peças para consertar a escada ({0}/{1}),Найдите детали для ремонта лестницы ({0}/{1})
+obj_depot_ladder_carry,Lleva la pieza a la escalera rota,Bring the part to the broken ladder,Leve a peça até a escada quebrada,Отнесите деталь к сломанной лестнице
+obj_depot_keys,Explora el depósito y busca la llave de salida,Explore the depot and find the exit key,Explore o depósito e encontre a chave de saída,Исследуйте депо и найдите ключ от выхода
+obj_depot_exit,Usa la llave de salida para escapar,Use the exit key to escape,Use a chave de saída para escapar,Используйте ключ от выхода для побега

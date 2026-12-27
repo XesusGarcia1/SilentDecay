@@ -17,6 +17,7 @@ public class IndustrialDepotGameLogic : MonoBehaviour
         MetalKeyItem.hasMetalKey = false;
         if (LadderPartItem.collectedParts != null) LadderPartItem.collectedParts.Clear();
         LadderPartItem.isCarryingPart = false;
+        LadderInteract.installedParts = 0;
         GuideMapUI.hasGuideMap = false;
         GuideMapUI.isOpen = false;
     }
