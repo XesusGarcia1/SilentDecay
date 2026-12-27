@@ -45,6 +45,21 @@ public class ElevatorController : MonoBehaviour
 
     // Estado global de la tarjeta de acceso (seteado por KeycardItem)
     public static bool hasKeycard = false;
+    public static bool IsHospitalVictoryOrEscaping = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetVictoryStatic()
+    {
+        IsHospitalVictoryOrEscaping = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (isEscaping || hospitalVictoryStep > 0)
+        {
+            IsHospitalVictoryOrEscaping = false;
+        }
+    }
 
     // Estados internos
     private float currentTimer = 0f;
@@ -664,6 +679,7 @@ public class ElevatorController : MonoBehaviour
     private IEnumerator EscapeRoutine()
     {
         isEscaping = true;
+        IsHospitalVictoryOrEscaping = true;
         Debug.Log("Elevator: Escape iniciado. Cerrando puertas...");
         string msg = Loc("elev_descending", "DESCENDIENDO AL SÓTANO...");
         ShowScreenMsg(msg, Color.cyan);
@@ -840,9 +856,15 @@ public class ElevatorController : MonoBehaviour
 
     void OnGUI()
     {
+        if (isEscaping || hospitalVictoryStep > 0)
+        {
+            IsHospitalVictoryOrEscaping = true;
+        }
+
         // PANTALLA DE VICTORIA Y CIERRE DE NIVEL 1 (HOSPITAL)
         if (hospitalVictoryStep > 0)
         {
+            GUI.depth = -250;
             if (fadeBlackTex == null)
             {
                 fadeBlackTex = new Texture2D(2, 2);

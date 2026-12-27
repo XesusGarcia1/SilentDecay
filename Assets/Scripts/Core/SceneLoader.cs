@@ -5,6 +5,18 @@ using System.Collections;
 public class SceneLoader : MonoBehaviour
 {
     public static string SceneToLoad = "Test_ModularHospital"; // Escena de destino por defecto
+    public static bool IsLoadingTransition = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        IsLoadingTransition = false;
+    }
+
+    private void Awake()
+    {
+        IsLoadingTransition = true;
+    }
     private string currentTip = "";
     private float loadProgress = 0f;
     private bool canStartTransition = false;
@@ -220,6 +232,7 @@ public class SceneLoader : MonoBehaviour
     /// </summary>
     public static void LoadScene(string sceneName)
     {
+        IsLoadingTransition = true;
         Time.timeScale = 1f;
         SceneToLoad = sceneName;
         SceneManager.LoadScene("LoadingScene");
@@ -268,6 +281,7 @@ public class SceneLoader : MonoBehaviour
 
     private void OnGUI()
     {
+        GUI.depth = -500;
         EnsureBlackTexture();
 
         if (currentPhase == LoaderPhase.Intro)

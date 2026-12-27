@@ -10,6 +10,18 @@ public class PlayerHealth : MonoBehaviour
     [Header("Pantalla de Muerte / Game Over")]
     private bool isDead = false;
     public bool IsDead => isDead;
+    public static bool IsAnyPlayerDeadOrRespawning = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetDeathStatic()
+    {
+        IsAnyPlayerDeadOrRespawning = false;
+    }
+
+    private void OnDestroy()
+    {
+        IsAnyPlayerDeadOrRespawning = false;
+    }
     private float deathTimer = 0f;
     private float blackFadeAlpha = 0f;
     private float initialAudioListenerVolume = 1f;
@@ -143,6 +155,8 @@ public class PlayerHealth : MonoBehaviour
 
     void Update()
     {
+        IsAnyPlayerDeadOrRespawning = isDead || isRespawning || isPlaying3DScare;
+
         // Lógica de transición de Game Over si el jugador ha muerto
         if (isDead)
         {
@@ -580,8 +594,10 @@ public class PlayerHealth : MonoBehaviour
         }
 
         // 2. Renderizar pantalla de fundido a negro y Game Over
+        IsAnyPlayerDeadOrRespawning = isDead || isRespawning || isPlaying3DScare;
         if (isDead)
         {
+            GUI.depth = -250;
             if (isPlaying3DScare)
             {
                 if (customScreamerTex != null)

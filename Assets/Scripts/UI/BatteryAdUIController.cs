@@ -101,6 +101,12 @@ namespace SilentDecay.UI
         {
             if (rechargeAdButton == null) return;
 
+            if (HUDVisibility.ShouldHideGameplayHUD() || Time.timeScale == 0f)
+            {
+                rechargeAdButton.gameObject.SetActive(false);
+                return;
+            }
+
             if (AdManager.Instance == null || !AdManager.Instance.enableAds)
             {
                 rechargeAdButton.gameObject.SetActive(false);
@@ -148,6 +154,9 @@ namespace SilentDecay.UI
         {
             // Si hay un botón asignado en UGUI Canvas, este script no dibuja la burbuja OnGUI
             if (rechargeAdButton != null) return;
+
+            if (HUDVisibility.ShouldHideGameplayHUD() || Time.timeScale == 0f) return;
+            if (GuideMapUI.isOpen || KeypadController.AnyKeypadOpen) return;
 
             if (AdManager.Instance == null || !AdManager.Instance.enableAds) return;
 

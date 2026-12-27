@@ -101,6 +101,7 @@ public class PlayerMonologueManager : MonoBehaviour
 
     private void OnGUI()
     {
+        if (HUDVisibility.ShouldHideGameplayHUD()) return;
         if (string.IsNullOrEmpty(activeText) || Time.timeScale == 0f) return;
 
         // Estilos

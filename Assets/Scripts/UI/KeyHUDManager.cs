@@ -109,6 +109,7 @@ public class KeyHUDManager : MonoBehaviour
 
     private bool ShouldSuppressKeyHUD()
     {
+        if (HUDVisibility.ShouldHideGameplayHUD()) return true;
         if (Time.timeScale == 0f) return true;
 
         string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;

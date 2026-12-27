@@ -71,6 +71,7 @@ public static class InteractionPromptUI
         float yOffsetFromBottom = 120f,
         float holdProgress = -1f)
     {
+        if (HUDVisibility.ShouldHideGameplayHUD()) return;
         if (string.IsNullOrEmpty(rawText)) return;
 
         LastPromptFrame = Time.frameCount;

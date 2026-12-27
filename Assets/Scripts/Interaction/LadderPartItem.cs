@@ -11,6 +11,9 @@ public class LadderPartItem : MonoBehaviour
     
     private Transform playerTransform;
     private bool playerNear = false;
+    private Renderer[] itemRenderers;
+    private ModularHospital.ModularHospitalGenerator cachedModGen;
+    private bool checkedModGen = false;
     
     // Inventario global de piezas de escalera recogidas
     public static System.Collections.Generic.HashSet<string> collectedParts = new System.Collections.Generic.HashSet<string>();
@@ -51,6 +54,49 @@ public class LadderPartItem : MonoBehaviour
             sphere.radius = 0.5f / maxScale;
         else
             sphere.radius = 0.5f;
+
+        InitSubtleGlow();
+    }
+
+    void InitSubtleGlow()
+    {
+        itemRenderers = GetComponentsInChildren<Renderer>(true);
+        if (itemRenderers == null) return;
+        for (int i = 0; i < itemRenderers.Length; i++)
+        {
+            if (itemRenderers[i] == null) continue;
+            Material[] mats = itemRenderers[i].materials;
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (mats[m] != null && mats[m].HasProperty("_EmissionColor"))
+                {
+                    mats[m].EnableKeyword("_EMISSION");
+                    mats[m].SetColor("_EmissionColor", new Color(0.10f, 0.10f, 0.09f));
+                }
+            }
+        }
+    }
+
+    void UpdateSubtleGlow()
+    {
+        if (itemRenderers == null || itemRenderers.Length == 0 || Camera.main == null) return;
+        float dist = Vector3.Distance(Camera.main.transform.position, transform.position);
+        float proximity = Mathf.Clamp01(1f - (dist - 3.0f) / 10.0f);
+        float pulse = 0.82f + 0.18f * Mathf.Sin(Time.time * 2.1f);
+        Color glow = new Color(0.24f, 0.24f, 0.21f) * (pulse * Mathf.Lerp(0.22f, 1.0f, proximity));
+
+        for (int i = 0; i < itemRenderers.Length; i++)
+        {
+            if (itemRenderers[i] == null) continue;
+            Material[] mats = itemRenderers[i].materials;
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (mats[m] != null && mats[m].HasProperty("_EmissionColor"))
+                {
+                    mats[m].SetColor("_EmissionColor", glow);
+                }
+            }
+        }
     }
 
     void FindPlayer()
@@ -69,10 +115,15 @@ public class LadderPartItem : MonoBehaviour
 
     void Update()
     {
-        var modGen = FindObjectOfType<ModularHospital.ModularHospitalGenerator>();
-        if (modGen != null && modGen.isMenuMode) return;
+        if (!checkedModGen)
+        {
+            checkedModGen = true;
+            cachedModGen = FindFirstObjectByType<ModularHospital.ModularHospitalGenerator>();
+        }
+        if (cachedModGen != null && cachedModGen.isMenuMode) return;
 
         if (playerTransform == null) FindPlayer();
+        UpdateSubtleGlow();
         playerNear = InteractionFocusManager.IsFocused(gameObject, interactDistance);
     }
 

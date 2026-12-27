@@ -264,6 +264,9 @@ public class PauseMenuManager : MonoBehaviour
 
     void OnGUI()
     {
+        if (HUDVisibility.ShouldHideGameplayHUD())
+            return;
+
         string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         if (sceneName == "MainMenu" || sceneName == "LoadingScene")
             return;
