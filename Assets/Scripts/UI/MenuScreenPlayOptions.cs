@@ -18,6 +18,14 @@ public class MenuScreenPlayOptions : MonoBehaviour
         ctx = manager;
         string character = PlayerPrefs.GetString("SelectedCharacter", "Male");
         selectedCharacterIndex = (character == "Female") ? 1 : 0;
+
+        string savedDiff = PlayerPrefs.GetString("SelectedDifficulty", "NORMAL");
+        selectedDifficultyIndex = savedDiff switch
+        {
+            "FACIL"   => 0,
+            "DIFICIL" => 2,
+            _         => 1
+        };
     }
 
     private string targetScene = "Test_ModularHospital";
@@ -62,9 +70,9 @@ public class MenuScreenPlayOptions : MonoBehaviour
         DrawSelector(s, charNames, ref selectedCharacterIndex);
         GUILayout.Space(8);
 
-        string charDesc = selectedCharacterIndex == 0 ? 
-            (LocalizationManager.Instance != null && LocalizationManager.Instance.GetIdiomaActual() == LocalizationManager.Idioma.ENGLISH ? "Male Character (Ethan)" : (LocalizationManager.Instance != null && LocalizationManager.Instance.GetIdiomaActual() == LocalizationManager.Idioma.РУССКИЙ ? "Мужской персонаж (Ethan)" : "Personaje Masculino (Ethan)")) : 
-            (LocalizationManager.Instance != null && LocalizationManager.Instance.GetIdiomaActual() == LocalizationManager.Idioma.ENGLISH ? "Female Character (Nora)" : (LocalizationManager.Instance != null && LocalizationManager.Instance.GetIdiomaActual() == LocalizationManager.Idioma.РУССКИЙ ? "Женский персонаж (Nora)" : "Personaje Femenino (Nora)"));
+        string charDesc = selectedCharacterIndex == 0
+            ? GetLocalized("Personaje Masculino (Ethan)", "Male Character (Ethan)", "Personagem Masculino (Ethan)", "Мужской персонаж (Ethan)")
+            : GetLocalized("Personaje Femenino (Nora)",   "Female Character (Nora)", "Personagem Feminino (Nora)",   "Женский персонаж (Nora)");
 
         GUILayout.Label(charDesc, s.SubTitle);
 
@@ -150,22 +158,23 @@ public class MenuScreenPlayOptions : MonoBehaviour
 
     string GetDiffDescription()
     {
-        bool isEN = LocalizationManager.Instance != null &&
-                    LocalizationManager.Instance.GetIdiomaActual() == LocalizationManager.Idioma.ENGLISH;
-        bool isPT = LocalizationManager.Instance != null &&
-                    LocalizationManager.Instance.GetIdiomaActual() == LocalizationManager.Idioma.PORTUGUES;
-
         return selectedDifficultyIndex switch
         {
-            0 => isEN ? "Monsters are slower with reduced vision. Flashlight batteries last longer."
-               : isPT ? "Os monstros são mais lentos com visão reduzida. As baterias duram mais."
-               :         "Los monstruos son más lentos y tienen menor rango visual. Las baterías duran más tiempo.",
-            2 => isEN ? "Monsters are extremely fast and aggressive. Flashlight drains faster."
-               : isPT ? "Os monstros são extremamente rápidos e agressivos. A lanterna acaba mais rápido."
-               :         "Los monstruos son extremadamente rápidos y agresivos. La linterna se agota más rápido.",
-            _ => isEN ? "Standard experience. Monster speed, noise detection, and sanity calibrated for standard play."
-               : isPT ? "Experiência padrão. Velocidade dos monstros, detecção de ruído e sanidade equilibradas."
-               :         "Experiencia estándar. Velocidad de monstruos, detección de ruido y baterías calibradas."
+            0 => GetLocalized(
+                "Los monstruos son más lentos y tienen menor rango visual. Las baterías duran más tiempo.",
+                "Monsters are slower with reduced vision. Flashlight batteries last longer.",
+                "Os monstros são mais lentos com visão reduzida. As baterias duram mais.",
+                "Монстры медленнее и видят хуже. Батарейки фонарика служат дольше."),
+            2 => GetLocalized(
+                "Los monstruos son extremadamente rápidos y agresivos. La linterna se agota más rápido.",
+                "Monsters are extremely fast and aggressive. Flashlight drains faster.",
+                "Os monstros são extremamente rápidos e agressivos. A lanterna acaba mais rápido.",
+                "Монстры крайне быстры и агрессивны. Фонарик разряжается быстрее."),
+            _ => GetLocalized(
+                "Experiencia estándar. Velocidad de monstruos, detección de ruido y baterías calibradas.",
+                "Standard experience. Monster speed, noise detection, and sanity calibrated for standard play.",
+                "Experiência padrão. Velocidade dos monstros, detecção de ruído e sanidade equilibradas.",
+                "Стандартный режим. Скорость монстров, реакция на шум и рассудок сбалансированы.")
         };
     }
 

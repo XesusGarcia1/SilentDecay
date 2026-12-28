@@ -119,7 +119,7 @@ pause_hud,Tamaño de Interfaz / HUD: {0:F2}x,HUD / Interface Size: {0:F2}x,Taman
 pause_fullscreen,Pantalla Completa,Fullscreen,Tela Cheia,Полноэкранный режим
 pause_graphics_quality,Calidad de Gráficos:,Graphics Quality:,Qualidade Gráfica:,Качество графики:
 pause_resolution,Resolución de Pantalla:,Screen Resolution:,Resolução da Tela:,Разрешение экрана:
-pause_native_res,{0}x{1} (Nativa del Dispositivo),{0}x{1} (Device Native),{0}x{1} (Nativa do Dispositivo),{0}x{1} (Родное устройства)
+pause_native_res,{0}x{1} (Fija · Nativa),{0}x{1} (Fixed · Native),{0}x{1} (Fixa · Nativa),{0}x{1} (Фикс. · Родное)
 pause_adjust_gamma,CALIBRAR GAMMA ({0:F1}x),CALIBRATE GAMMA ({0:F1}x),CALIBRAR GAMMA ({0:F1}x),КАЛИБРОВКА ГАММЫ ({0:F1}x)
 pause_save_back,  GUARDAR Y VOLVER,  SAVE & BACK,  SALVAR E VOLTAR,  СОХРАНИТЬ И ВЕРНУТЬСЯ
 pause_gamma_title,CALIBRACIÓN DE BRILLO / GAMMA,BRIGHTNESS / GAMMA CALIBRATION,CALIBRAÇÃO DE BRILHO / GAMMA,КАЛИБРОВКА ЯРКОСТИ / ГАММЫ

@@ -20,6 +20,11 @@ public class MenuScreenLevelSelect : MonoBehaviour
     private int currentLevelIndex = 0;
     private const int TOTAL_LEVELS = 4;
 
+    // Deslizamiento táctil horizontal (swipe) en móviles para cambiar de capítulo
+    private bool isSwiping = false;
+    private Vector2 swipeStartPos;
+    private bool swipeConsumed = false;
+
     // Estilos cacheados (evita recrearlos cada frame y mejora la estabilidad táctil en Android)
     private GUIStyle arrowBtnStyle;
     private GUIStyle cardTitleStyle;
@@ -34,6 +39,7 @@ public class MenuScreenLevelSelect : MonoBehaviour
     private GUIStyle bigLockStyle;
     private GUIStyle dotStyle;
     private GUIStyle counterStyle;
+    private GUIStyle tapeTagStyle;
 
     public void Init(MainMenuManager manager)
     {
@@ -143,6 +149,56 @@ public class MenuScreenLevelSelect : MonoBehaviour
             alignment = TextAnchor.MiddleCenter
         };
         counterStyle.normal.textColor = new Color(0.85f, 0.85f, 0.88f);
+
+        tapeTagStyle = new GUIStyle(s.Label)
+        {
+            fontSize  = 14,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft
+        };
+        tapeTagStyle.normal.textColor = new Color(0.88f, 0.86f, 0.78f, 0.95f);
+    }
+
+    private void Update()
+    {
+        if (ctx == null || ctx.currentState != MainMenuManager.MenuState.LevelSelect)
+        {
+            isSwiping = false;
+            swipeConsumed = false;
+            return;
+        }
+
+        if (Input.touchCount == 1)
+        {
+            Touch t = Input.GetTouch(0);
+            if (t.phase == TouchPhase.Began)
+            {
+                isSwiping = true;
+                swipeConsumed = false;
+                swipeStartPos = t.position;
+            }
+            else if (t.phase == TouchPhase.Moved && isSwiping && !swipeConsumed)
+            {
+                Vector2 delta = t.position - swipeStartPos;
+                float threshold = Mathf.Max(70f, Screen.width * 0.08f);
+                if (Mathf.Abs(delta.x) >= threshold && Mathf.Abs(delta.x) > Mathf.Abs(delta.y) * 1.4f)
+                {
+                    swipeConsumed = true;
+                    if (delta.x < 0f) NextLevel();
+                    else PrevLevel();
+                }
+            }
+            else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+            {
+                isSwiping = false;
+                swipeConsumed = false;
+            }
+        }
+        else
+        {
+            isSwiping = false;
+            swipeConsumed = false;
+        }
     }
 
     public void Draw(MenuStyles s)
@@ -353,9 +409,15 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         GUILayout.BeginVertical(s.PanelBox, GUILayout.Width(760), GUILayout.Height(520));
 
-        // Miniatura
+        // Miniatura con degradado inferior suave + etiqueta estilo cinta VHS Backrooms
         Rect thumbRect = GUILayoutUtility.GetRect(712f, 220f);
         GUI.DrawTexture(thumbRect, thumbnail != null ? thumbnail : Texture2D.blackTexture, ScaleMode.ScaleAndCrop);
+        if (s.BottomGradientTex != null)
+        {
+            Rect gradRect = new Rect(thumbRect.x, thumbRect.yMax - 95f, thumbRect.width, 95f);
+            GUI.DrawTexture(gradRect, s.BottomGradientTex);
+        }
+        DrawTapeBadge(s, thumbRect, $"TAPE 0{currentLevelIndex + 1}  //  REC", false);
 
         GUILayout.Space(8);
         GUILayout.Label(title, cardTitleStyle, GUILayout.Height(34));
@@ -378,12 +440,18 @@ public class MenuScreenLevelSelect : MonoBehaviour
     {
         GUILayout.BeginVertical(s.PanelBox, GUILayout.Width(760), GUILayout.Height(520));
 
-        // Miniatura oscurecida con candado
+        // Miniatura oscurecida con degradado, etiqueta VHS y candado
         Rect thumbRect = GUILayoutUtility.GetRect(712f, 220f);
         Color oldC = GUI.color;
         GUI.color = new Color(0.25f, 0.25f, 0.25f, 0.95f);
         GUI.DrawTexture(thumbRect, thumbnail != null ? thumbnail : Texture2D.blackTexture, ScaleMode.ScaleAndCrop);
         GUI.color = oldC;
+        if (s.BottomGradientTex != null)
+        {
+            Rect gradRect = new Rect(thumbRect.x, thumbRect.yMax - 95f, thumbRect.width, 95f);
+            GUI.DrawTexture(gradRect, s.BottomGradientTex);
+        }
+        DrawTapeBadge(s, thumbRect, $"TAPE 0{currentLevelIndex + 1}  //  LOCKED", true);
 
         if (texLockIcon != null)
         {
@@ -451,6 +519,23 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
+    }
+
+    private void DrawTapeBadge(MenuStyles s, Rect thumbRect, string tagText, bool isLocked)
+    {
+        if (s.WhiteTex == null || tapeTagStyle == null) return;
+
+        Rect tagRect = new Rect(thumbRect.x + 12f, thumbRect.y + 12f, 178f, 26f);
+        Color prev = GUI.color;
+
+        GUI.color = new Color(0.03f, 0.035f, 0.04f, 0.80f);
+        GUI.DrawTexture(tagRect, s.WhiteTex);
+
+        GUI.color = isLocked ? new Color(0.55f, 0.52f, 0.48f, 0.85f) : new Color(0.84f, 0.16f, 0.14f, 0.95f);
+        GUI.DrawTexture(new Rect(tagRect.x, tagRect.y, 3f, tagRect.height), s.WhiteTex);
+
+        GUI.color = prev;
+        GUI.Label(new Rect(tagRect.x + 10f, tagRect.y, tagRect.width - 12f, tagRect.height), tagText, tapeTagStyle);
     }
 
     private string GetLocalized(string es, string en, string pt, string ru)

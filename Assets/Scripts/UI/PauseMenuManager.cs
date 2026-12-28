@@ -84,6 +84,7 @@ public class PauseMenuManager : MonoBehaviour
     
     // --- VARIABLES DE CALIBRACIÓN DE BRILLO ---
     private bool isCalibratingGamma = false;
+    private float savedGammaBeforeCalib = 1.0f;
     private float tempGamma = 1.0f;
 
     #if !UNITY_ANDROID && !UNITY_IOS
@@ -204,7 +205,19 @@ public class PauseMenuManager : MonoBehaviour
             else if (currentState == PauseState.Settings)
             {
                 PlayClickSound();
-                currentState = PauseState.Paused;
+                if (isCalibratingGamma)
+                {
+                    GammaManager.AplicarGamma(savedGammaBeforeCalib, saveToPrefs: false);
+                    isCalibratingGamma = false;
+                }
+                else
+                {
+                    PlayerPrefs.SetFloat("MouseSensitivity", mouseSensitivity);
+                    PlayerPrefs.SetFloat("MasterVolume", masterVolume);
+                    PlayerPrefs.SetInt("QualityLevel", selectedQualityIndex);
+                    PlayerPrefs.Save();
+                    currentState = PauseState.Paused;
+                }
             }
         }
     }
@@ -611,6 +624,7 @@ public class PauseMenuManager : MonoBehaviour
                 if (MenuStyles.DrawButton(gammaLabel, s.Button, true, GUILayout.Height(48)))
                 {
                     PlayClickSound();
+                    savedGammaBeforeCalib = savedGamma;
                     tempGamma = savedGamma;
                     isCalibratingGamma = true;
                 }
@@ -667,29 +681,29 @@ public class PauseMenuManager : MonoBehaviour
         GUILayout.Label(LocalizationManager.Instance.GetFormat("pause_gamma_level", tempGamma), s.Label);
         GUILayout.Space(5);
 
-        // Slider de Brillo
+        // Slider de Brillo (vista previa sin sobrescribir PlayerPrefs hasta confirmar)
         float newGamma = GUILayout.HorizontalSlider(tempGamma, 0.5f, 2.0f, s.SliderTrack, s.SliderThumb, GUILayout.Height(36f), GUILayout.Width(360));
         if (Mathf.Abs(newGamma - tempGamma) > 0.005f)
         {
             tempGamma = newGamma;
-            GammaManager.AplicarGamma(tempGamma); // Aplicar cambios a la luz 3D de inmediato
+            GammaManager.AplicarGamma(tempGamma, saveToPrefs: false);
         }
         GUILayout.Space(10);
 
         // Botones finos [-] y [+]
         GUILayout.BeginHorizontal(GUILayout.Width(360));
-        if (GUILayout.Button(" - 0.1 ", s.SmallButton, GUILayout.Width(90), GUILayout.Height(40)))
+        if (MenuStyles.DrawButton(" - 0.1 ", s.SmallButton, true, GUILayout.Width(90), GUILayout.Height(40)))
         {
             PlayClickSound();
             tempGamma = Mathf.Clamp(tempGamma - 0.1f, 0.5f, 2.0f);
-            GammaManager.AplicarGamma(tempGamma);
+            GammaManager.AplicarGamma(tempGamma, saveToPrefs: false);
         }
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button(" + 0.1 ", s.SmallButton, GUILayout.Width(90), GUILayout.Height(40)))
+        if (MenuStyles.DrawButton(" + 0.1 ", s.SmallButton, true, GUILayout.Width(90), GUILayout.Height(40)))
         {
             PlayClickSound();
             tempGamma = Mathf.Clamp(tempGamma + 0.1f, 0.5f, 2.0f);
-            GammaManager.AplicarGamma(tempGamma);
+            GammaManager.AplicarGamma(tempGamma, saveToPrefs: false);
         }
         GUILayout.EndHorizontal();
 
@@ -745,7 +759,7 @@ public class PauseMenuManager : MonoBehaviour
         // 3. Botones inferiores: Guardar y Cancelar
         GUILayout.BeginHorizontal(GUILayout.Width(800));
 
-        if (GUILayout.Button(LocalizationManager.Instance.Get("pause_gamma_confirm"), buttonStyle, GUILayout.Width(380), GUILayout.Height(65)))
+        if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_gamma_confirm"), s.PrimaryButton, true, GUILayout.Width(380), GUILayout.Height(65)))
         {
             PlayClickSound();
             PlayerPrefs.SetFloat("GammaLevel", tempGamma);
@@ -756,12 +770,11 @@ public class PauseMenuManager : MonoBehaviour
 
         GUILayout.Space(20);
 
-        if (GUILayout.Button(LocalizationManager.Instance.Get("pause_gamma_cancel"), buttonStyle, GUILayout.Width(380), GUILayout.Height(65)))
+        if (MenuStyles.DrawButton(LocalizationManager.Instance.Get("pause_gamma_cancel"), buttonStyle, true, GUILayout.Width(380), GUILayout.Height(65)))
         {
             PlayClickSound();
             // Revertir al valor original antes de abrir el menú de calibración
-            float originalGamma = PlayerPrefs.GetFloat("GammaLevel", 1.0f);
-            GammaManager.AplicarGamma(originalGamma);
+            GammaManager.AplicarGamma(savedGammaBeforeCalib, saveToPrefs: false);
             isCalibratingGamma = false;
         }
 

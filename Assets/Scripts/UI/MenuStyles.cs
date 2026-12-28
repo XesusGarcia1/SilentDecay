@@ -34,12 +34,21 @@ public class MenuStyles
     private Texture2D optNormalTex;
     private Texture2D optHoverTex;
     private Texture2D optActiveTex;
+    private Texture2D tabNormalTex;
+    private Texture2D tabHoverTex;
+    private Texture2D tabActiveTex;
     private Texture2D panelBgTex;
     public readonly Texture2D WhiteTex;
+    public readonly Texture2D BottomGradientTex;
+    public readonly Texture2D LeftGradientTex;
+    public readonly Font MenuFont;
 
-    public MenuStyles(Texture2D customNormal = null, Texture2D customHover = null)
+    public MenuStyles(Texture2D customNormal = null, Texture2D customHover = null, Font customFont = null)
     {
-        WhiteTex = MakeTex(2, 2, Color.white);
+        MenuFont          = customFont;
+        WhiteTex          = MakeTex(2, 2, Color.white);
+        BottomGradientTex = MakeBottomGradientTex(64, new Color(0.035f, 0.038f, 0.042f, 0.92f));
+        LeftGradientTex   = MakeLeftGradientTex(96, new Color(0.02f, 0.024f, 0.022f, 0.88f));
 
         btnNormalTex     = customNormal != null ? customNormal : MakeBorderedTex(32, 32, new Color(0.07f, 0.07f, 0.08f, 0.88f), new Color(0.32f, 0.32f, 0.35f, 0.55f));
         btnHoverTex      = customHover  != null ? customHover  : MakeBorderedTex(32, 32, new Color(0.18f, 0.05f, 0.05f, 0.95f), new Color(0.85f, 0.14f, 0.14f, 0.85f));
@@ -48,15 +57,19 @@ public class MenuStyles
         primaryNormalTex = MakeBorderedTex(32, 32, new Color(0.16f, 0.04f, 0.04f, 0.94f), new Color(0.82f, 0.12f, 0.12f, 0.85f));
         primaryHoverTex  = MakeBorderedTex(32, 32, new Color(0.28f, 0.06f, 0.06f, 0.98f), new Color(1.00f, 0.28f, 0.28f, 1.00f));
 
-        optNormalTex     = MakeBorderedTex(24, 24, new Color(0.05f, 0.05f, 0.06f, 0.72f), new Color(0.22f, 0.22f, 0.24f, 0.45f));
-        optHoverTex      = MakeBorderedTex(24, 24, new Color(0.13f, 0.13f, 0.15f, 0.88f), new Color(0.45f, 0.45f, 0.48f, 0.65f));
-        optActiveTex     = MakeBorderedTex(24, 24, new Color(0.22f, 0.04f, 0.04f, 0.92f), new Color(0.85f, 0.15f, 0.15f, 0.90f));
+        optNormalTex     = MakeBorderedTex(24, 24, new Color(0.05f, 0.055f, 0.06f, 0.74f), new Color(0.24f, 0.24f, 0.25f, 0.42f));
+        optHoverTex      = MakeBorderedTex(24, 24, new Color(0.12f, 0.13f, 0.14f, 0.88f), new Color(0.48f, 0.46f, 0.44f, 0.62f));
+        optActiveTex     = MakeBorderedTex(24, 24, new Color(0.22f, 0.045f, 0.045f, 0.92f), new Color(0.85f, 0.16f, 0.15f, 0.90f));
 
-        panelBgTex       = MakeBorderedTex(32, 32, new Color(0.035f, 0.035f, 0.045f, 0.80f), new Color(0.32f, 0.28f, 0.28f, 0.45f));
+        tabNormalTex     = MakeTabTex(24, 36, new Color(0.04f, 0.045f, 0.05f, 0.45f), new Color(0.28f, 0.27f, 0.25f, 0.35f), 1);
+        tabHoverTex      = MakeTabTex(24, 36, new Color(0.10f, 0.10f, 0.11f, 0.68f), new Color(0.58f, 0.54f, 0.48f, 0.55f), 2);
+        tabActiveTex     = MakeTabTex(24, 36, new Color(0.13f, 0.045f, 0.045f, 0.78f), new Color(0.86f, 0.16f, 0.14f, 0.96f), 3);
+
+        panelBgTex       = MakeTopAccentPanelTex(32, 32, new Color(0.035f, 0.039f, 0.043f, 0.84f), new Color(0.30f, 0.29f, 0.26f, 0.34f), new Color(0.78f, 0.14f, 0.12f, 0.90f));
 
         PanelBox = new GUIStyle(GUI.skin.box)
         {
-            padding = new RectOffset(24, 24, 18, 18),
+            padding = new RectOffset(24, 24, 20, 18),
             border  = new RectOffset(4, 4, 4, 4)
         };
         PanelBox.normal.background = panelBgTex;
@@ -74,9 +87,10 @@ public class MenuStyles
             fontSize  = 18,
             fontStyle = FontStyle.Italic,
             alignment = TextAnchor.MiddleCenter,
-            wordWrap  = true
+            wordWrap  = true,
+            richText  = true
         };
-        SubTitle.normal.textColor = new Color(0.72f, 0.72f, 0.74f);
+        SubTitle.normal.textColor = new Color(0.78f, 0.76f, 0.69f, 0.92f);
 
         SectionHeader = new GUIStyle(GUI.skin.label)
         {
@@ -167,28 +181,39 @@ public class MenuStyles
         };
         SmallButton.hover.textColor = BrandRed;
 
-        TabButton = new GUIStyle(OptionSelect)
+        TabButton = new GUIStyle(GUI.skin.button)
         {
             fontSize  = 18,
-            fontStyle = FontStyle.Bold
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleCenter,
+            border    = new RectOffset(2, 2, 2, 4),
+            margin    = new RectOffset(2, 2, 0, 0)
         };
-        TabButton.hover.textColor = Color.white;
+        TabButton.normal.background  = tabNormalTex;
+        TabButton.hover.background   = tabHoverTex;
+        TabButton.active.background  = tabActiveTex;
+        TabButton.focused.background = tabNormalTex;
+        TabButton.normal.textColor   = new Color(0.68f, 0.67f, 0.64f);
+        TabButton.hover.textColor    = new Color(0.95f, 0.94f, 0.90f);
 
         TabButtonActive = new GUIStyle(TabButton);
-        TabButtonActive.normal.background  = optActiveTex;
-        TabButtonActive.hover.background   = optActiveTex;
-        TabButtonActive.focused.background = optActiveTex;
-        TabButtonActive.normal.textColor   = Color.white;
+        TabButtonActive.normal.background  = tabActiveTex;
+        TabButtonActive.hover.background   = tabActiveTex;
+        TabButtonActive.focused.background = tabActiveTex;
+        TabButtonActive.normal.textColor   = new Color(0.98f, 0.96f, 0.92f);
+        TabButtonActive.hover.textColor    = Color.white;
 
-        Texture2D sliderTrackTex      = MakeTex(2, 2, new Color(0.16f, 0.16f, 0.18f, 1.0f));
-        Texture2D sliderThumbTex      = MakeTex(2, 2, new Color(0.75f, 0.75f, 0.78f, 1.0f));
-        Texture2D sliderThumbHoverTex = MakeTex(2, 2, BrandRed);
+        Texture2D sliderTrackTex      = MakeSliderTrackTex(36, 8, new Color(0.14f, 0.14f, 0.17f, 0.95f), new Color(0.34f, 0.34f, 0.38f, 0.70f));
+        Texture2D sliderThumbTex      = MakeSliderThumbTex(22, 36, 26, new Color(0.84f, 0.84f, 0.87f, 1.0f), new Color(0.25f, 0.25f, 0.28f, 0.95f));
+        Texture2D sliderThumbHoverTex = MakeSliderThumbTex(22, 36, 28, BrandRed, new Color(1.0f, 0.85f, 0.85f, 0.95f));
 
         SliderTrack = new GUIStyle(GUI.skin.horizontalSlider)
         {
-            border  = new RectOffset(0, 0, 0, 0),
-            padding = new RectOffset(0, 0, 0, 0),
-            margin  = new RectOffset(0, 0, 14, 14)
+            fixedHeight = 36,
+            border      = new RectOffset(0, 0, 0, 0),
+            padding     = new RectOffset(0, 0, 0, 0),
+            overflow    = new RectOffset(0, 0, 0, 0),
+            margin      = new RectOffset(0, 0, 4, 4)
         };
         SliderTrack.normal.background  = sliderTrackTex;
         SliderTrack.hover.background   = sliderTrackTex;
@@ -197,9 +222,11 @@ public class MenuStyles
 
         SliderThumb = new GUIStyle(GUI.skin.horizontalSliderThumb)
         {
-            fixedWidth  = 24,
+            fixedWidth  = 22,
             fixedHeight = 36,
             border      = new RectOffset(0, 0, 0, 0),
+            padding     = new RectOffset(0, 0, 0, 0),
+            overflow    = new RectOffset(0, 0, 0, 0),
             margin      = new RectOffset(0, 0, 0, 0)
         };
         SliderThumb.normal.background  = sliderThumbTex;
@@ -226,6 +253,22 @@ public class MenuStyles
         Toggle.hover.background    = toggleNormalTex;
         Toggle.onNormal.background = toggleActiveTex;
         Toggle.onHover.background  = toggleActiveTex;
+
+        // Aplicar tipografía personalizada a todos los estilos si el usuario asignó una
+        if (MenuFont != null)
+        {
+            Title.font           = MenuFont;
+            SubTitle.font        = MenuFont;
+            SectionHeader.font   = MenuFont;
+            Label.font           = MenuFont;
+            Button.font          = MenuFont;
+            PrimaryButton.font   = MenuFont;
+            OptionSelect.font    = MenuFont;
+            OptionSelected.font  = MenuFont;
+            SmallButton.font     = MenuFont;
+            TabButton.font       = MenuFont;
+            TabButtonActive.font = MenuFont;
+        }
     }
 
     /// <summary>
@@ -268,6 +311,19 @@ public class MenuStyles
 
         bool clicked = GUI.Button(rect, content, style);
         GUI.backgroundColor = prevBg;
+
+        // Micro-acento lateral carmesí moderno al pasar el cursor (PC) o en botón primario
+        bool isHovered = !PlatformUI.IsMobile && Event.current.type == EventType.Repaint && rect.Contains(Event.current.mousePosition);
+        if (Event.current.type == EventType.Repaint && (isPrimaryStyled || isHovered))
+        {
+            Color prevCol = GUI.color;
+            GUI.color = isHovered
+                ? new Color(0.95f, 0.22f, 0.18f, 0.95f)
+                : new Color(0.82f, 0.16f, 0.14f, 0.78f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y + 4f, 3f, Mathf.Max(0f, rect.height - 8f)), Texture2D.whiteTexture);
+            GUI.color = prevCol;
+        }
+
         return clicked && canAcceptInput;
     }
 
@@ -293,6 +349,152 @@ public class MenuStyles
                 bool isBorder = (x <= 1 || x >= width - 2 || y <= 1 || y >= height - 2);
                 pix[y * width + x] = isBorder ? border : fill;
             }
+        }
+        result.SetPixels(pix);
+        result.Apply();
+        return result;
+    }
+
+    private Texture2D MakeSliderTrackTex(int totalHeight, int barHeight, Color fill, Color border)
+    {
+        int width = 4;
+        Texture2D result = new Texture2D(width, totalHeight, TextureFormat.RGBA32, false);
+        result.wrapMode = TextureWrapMode.Clamp;
+        Color[] pix = new Color[width * totalHeight];
+
+        int yMin = (totalHeight - barHeight) / 2;
+        int yMax = yMin + barHeight - 1;
+
+        for (int y = 0; y < totalHeight; y++)
+        {
+            Color rowCol = Color.clear;
+            if (y >= yMin && y <= yMax)
+            {
+                rowCol = (y == yMin || y == yMax) ? border : fill;
+            }
+            for (int x = 0; x < width; x++)
+            {
+                pix[y * width + x] = rowCol;
+            }
+        }
+
+        result.SetPixels(pix);
+        result.Apply();
+        return result;
+    }
+
+    private Texture2D MakeSliderThumbTex(int width, int totalHeight, int knobHeight, Color fill, Color border)
+    {
+        Texture2D result = new Texture2D(width, totalHeight, TextureFormat.RGBA32, false);
+        result.wrapMode = TextureWrapMode.Clamp;
+        Color[] pix = new Color[width * totalHeight];
+
+        int yMin = (totalHeight - knobHeight) / 2;
+        int yMax = yMin + knobHeight - 1;
+
+        for (int y = 0; y < totalHeight; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                if (y < yMin || y > yMax)
+                {
+                    pix[y * width + x] = Color.clear;
+                    continue;
+                }
+
+                // Esquinas suavizadas 1px
+                bool isCorner = (x == 0 || x == width - 1) && (y == yMin || y == yMax);
+                if (isCorner)
+                {
+                    pix[y * width + x] = Color.clear;
+                    continue;
+                }
+
+                bool isBorder = (x <= 1 || x >= width - 2 || y <= yMin + 1 || y >= yMax - 1);
+                pix[y * width + x] = isBorder ? border : fill;
+            }
+        }
+
+        result.SetPixels(pix);
+        result.Apply();
+        return result;
+    }
+
+    private Texture2D MakeTopAccentPanelTex(int width, int height, Color fill, Color subtleBorder, Color topAccent)
+    {
+        Texture2D result = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        result.wrapMode = TextureWrapMode.Clamp;
+        Color[] pix = new Color[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                // En Texture2D y = height - 1 es el borde superior en pantalla
+                if (y >= height - 2)
+                {
+                    pix[y * width + x] = topAccent;
+                }
+                else if (x == 0 || x == width - 1 || y == 0)
+                {
+                    pix[y * width + x] = subtleBorder;
+                }
+                else
+                {
+                    pix[y * width + x] = fill;
+                }
+            }
+        }
+        result.SetPixels(pix);
+        result.Apply();
+        return result;
+    }
+
+    private Texture2D MakeTabTex(int width, int height, Color fill, Color bottomLine, int lineThickness)
+    {
+        Texture2D result = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        result.wrapMode = TextureWrapMode.Clamp;
+        Color[] pix = new Color[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            Color col = (y < lineThickness) ? bottomLine : fill;
+            for (int x = 0; x < width; x++)
+            {
+                pix[y * width + x] = col;
+            }
+        }
+        result.SetPixels(pix);
+        result.Apply();
+        return result;
+    }
+
+    private Texture2D MakeBottomGradientTex(int height, Color bottomColor)
+    {
+        Texture2D result = new Texture2D(1, height, TextureFormat.RGBA32, false);
+        result.wrapMode = TextureWrapMode.Clamp;
+        Color[] pix = new Color[height];
+        for (int y = 0; y < height; y++)
+        {
+            // y = 0 es la parte inferior en pantalla (más oscura), y = height-1 es transparente arriba
+            float t = 1f - (y / (float)(height - 1));
+            float alpha = Mathf.Pow(t, 1.55f) * bottomColor.a;
+            pix[y] = new Color(bottomColor.r, bottomColor.g, bottomColor.b, alpha);
+        }
+        result.SetPixels(pix);
+        result.Apply();
+        return result;
+    }
+
+    private Texture2D MakeLeftGradientTex(int width, Color leftColor)
+    {
+        Texture2D result = new Texture2D(width, 1, TextureFormat.RGBA32, false);
+        result.wrapMode = TextureWrapMode.Clamp;
+        Color[] pix = new Color[width];
+        for (int x = 0; x < width; x++)
+        {
+            // Oscuro a la izquierda para máxima legibilidad y transparente a la derecha para lucir la escena 3D
+            float t = x / (float)(width - 1);
+            float fade = Mathf.Clamp01(1f - Mathf.SmoothStep(0.18f, 0.78f, t));
+            pix[x] = new Color(leftColor.r, leftColor.g, leftColor.b, fade * leftColor.a);
         }
         result.SetPixels(pix);
         result.Apply();
