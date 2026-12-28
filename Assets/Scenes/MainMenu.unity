@@ -1787,6 +1787,7 @@ MonoBehaviour:
   logoHeight: 250
   unlockAllMapsDebug: 0
   resetCampaignProgress: 0
+  showVersionLabel: 1
   isDemoBuild: 0
   fullGameStoreURL: https://xevorastudio.itch.io/silent-decay
   simulateMobileInEditor: 0
@@ -1800,6 +1801,7 @@ MonoBehaviour:
   testDepotGiveGuideMap: 0
   btnNormalTexture: {fileID: 2800000, guid: 4ceece709d135814a98d0a685a8070d1, type: 3}
   btnHoverTexture: {fileID: 2800000, guid: 0fd7996d22f61ab42b9e74c05f882842, type: 3}
+  menuFont: {fileID: 0}
   instagramURL: https://www.instagram.com/lxesusgarcial
   facebookURL: https://www.facebook.com/lXesusGarcial
   youtubeStudioURL: https://www.youtube.com/@Xevora-Studios
@@ -1812,6 +1814,7 @@ MonoBehaviour:
   mouseSensitivity: 2
   masterVolume: 1
   isFullscreen: 1
+  useClassicMenu: 0
   sidebarTex: {fileID: 0}
   screenMain: {fileID: 0}
   screenLevelSelect: {fileID: 0}

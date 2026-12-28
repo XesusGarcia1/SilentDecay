@@ -64,6 +64,17 @@ namespace SilentDecay.Core
 
         private bool _isInitialized = false;
 
+        // Control de cargas en curso y reintentos automáticos con backoff (15s -> 30s -> 60s)
+        private bool _isLoadingRevive = false;
+        private bool _isLoadingBattery = false;
+        private bool _isLoadingInterstitial = false;
+        private int _reviveRetryAttempt = 0;
+        private int _batteryRetryAttempt = 0;
+        private int _interstitialRetryAttempt = 0;
+        private Coroutine _reviveRetryCo;
+        private Coroutine _batteryRetryCo;
+        private Coroutine _interstitialRetryCo;
+
         private void Awake()
         {
             if (_instance == null)
@@ -122,6 +133,38 @@ namespace SilentDecay.Core
             });
         }
 
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            // Al volver del segundo plano (ej. jugador reconecta Wi-Fi/datos), precargar anuncios faltantes
+            if (!pauseStatus && _isInitialized && enableAds)
+            {
+                if (!IsReviveAdReady() && !_isLoadingRevive && _reviveRetryCo == null) LoadRewardedReviveAd();
+                if (!IsBatteryAdReady() && !_isLoadingBattery && _batteryRetryCo == null) LoadRewardedBatteryAd();
+                if (!IsInterstitialReady() && !_isLoadingInterstitial && _interstitialRetryCo == null) LoadInterstitialAd();
+            }
+        }
+
+        private static float GetRetryDelaySeconds(int attempt)
+        {
+            // Backoff suave respetuoso con la red y las cuotas de AdMob: 15s -> 30s -> 60s
+            return attempt switch
+            {
+                <= 0 => 15f,
+                1    => 30f,
+                _    => 60f
+            };
+        }
+
+        private System.Collections.IEnumerator RetryLoadRoutine(float delaySeconds, Action loadAction, Action clearCoroutineRef)
+        {
+            yield return new WaitForSecondsRealtime(delaySeconds);
+            clearCoroutineRef?.Invoke();
+            if (this != null && enableAds && _isInitialized)
+            {
+                loadAction?.Invoke();
+            }
+        }
+
         private bool ShouldUseTestAds()
         {
             if (Application.isEditor && useTestAdsInEditor) return true;
@@ -142,7 +185,13 @@ namespace SilentDecay.Core
 
         public void LoadRewardedReviveAd()
         {
-            if (!enableAds || !_isInitialized) return;
+            if (!enableAds || !_isInitialized || _isLoadingRevive) return;
+
+            if (_reviveRetryCo != null)
+            {
+                StopCoroutine(_reviveRetryCo);
+                _reviveRetryCo = null;
+            }
 
             if (_rewardedReviveAd != null)
             {
@@ -150,18 +199,25 @@ namespace SilentDecay.Core
                 _rewardedReviveAd = null;
             }
 
+            _isLoadingRevive = true;
             string adUnitId = GetReviveAdUnitId();
             Debug.Log($"[AdManager] Cargando Anuncio Recompensado (Revivir): {adUnitId}");
             var adRequest = new AdRequest();
 
             RewardedAd.Load(adUnitId, adRequest, (RewardedAd ad, LoadAdError error) =>
             {
+                _isLoadingRevive = false;
+
                 if (error != null || ad == null)
                 {
-                    Debug.LogWarning($"[AdManager] Error cargando Anuncio de Revivir: {error?.GetMessage()}");
+                    float delay = GetRetryDelaySeconds(_reviveRetryAttempt);
+                    _reviveRetryAttempt = Mathf.Min(_reviveRetryAttempt + 1, 3);
+                    Debug.LogWarning($"[AdManager] Error cargando Anuncio de Revivir: {error?.GetMessage()}. Reintentando en {delay:F0}s...");
+                    _reviveRetryCo = StartCoroutine(RetryLoadRoutine(delay, LoadRewardedReviveAd, () => _reviveRetryCo = null));
                     return;
                 }
 
+                _reviveRetryAttempt = 0;
                 _rewardedReviveAd = ad;
                 Debug.Log("[AdManager] Anuncio Recompensado (Revivir) LISTO.");
 
@@ -223,7 +279,13 @@ namespace SilentDecay.Core
 
         public void LoadRewardedBatteryAd()
         {
-            if (!enableAds || !_isInitialized) return;
+            if (!enableAds || !_isInitialized || _isLoadingBattery) return;
+
+            if (_batteryRetryCo != null)
+            {
+                StopCoroutine(_batteryRetryCo);
+                _batteryRetryCo = null;
+            }
 
             if (_rewardedBatteryAd != null)
             {
@@ -231,18 +293,25 @@ namespace SilentDecay.Core
                 _rewardedBatteryAd = null;
             }
 
+            _isLoadingBattery = true;
             string adUnitId = GetBatteryAdUnitId();
             Debug.Log($"[AdManager] Cargando Anuncio Recompensado (Batería): {adUnitId}");
             var adRequest = new AdRequest();
 
             RewardedAd.Load(adUnitId, adRequest, (RewardedAd ad, LoadAdError error) =>
             {
+                _isLoadingBattery = false;
+
                 if (error != null || ad == null)
                 {
-                    Debug.LogWarning($"[AdManager] Error cargando Anuncio de Batería: {error?.GetMessage()}");
+                    float delay = GetRetryDelaySeconds(_batteryRetryAttempt);
+                    _batteryRetryAttempt = Mathf.Min(_batteryRetryAttempt + 1, 3);
+                    Debug.LogWarning($"[AdManager] Error cargando Anuncio de Batería: {error?.GetMessage()}. Reintentando en {delay:F0}s...");
+                    _batteryRetryCo = StartCoroutine(RetryLoadRoutine(delay, LoadRewardedBatteryAd, () => _batteryRetryCo = null));
                     return;
                 }
 
+                _batteryRetryAttempt = 0;
                 _rewardedBatteryAd = ad;
                 Debug.Log("[AdManager] Anuncio Recompensado (Batería) LISTO.");
 
@@ -304,7 +373,13 @@ namespace SilentDecay.Core
 
         public void LoadInterstitialAd()
         {
-            if (!enableAds || !_isInitialized) return;
+            if (!enableAds || !_isInitialized || _isLoadingInterstitial) return;
+
+            if (_interstitialRetryCo != null)
+            {
+                StopCoroutine(_interstitialRetryCo);
+                _interstitialRetryCo = null;
+            }
 
             if (_interstitialAd != null)
             {
@@ -312,18 +387,25 @@ namespace SilentDecay.Core
                 _interstitialAd = null;
             }
 
+            _isLoadingInterstitial = true;
             string adUnitId = GetInterstitialAdUnitId();
             Debug.Log($"[AdManager] Cargando Anuncio Intersticial (Transición): {adUnitId}");
             var adRequest = new AdRequest();
 
             InterstitialAd.Load(adUnitId, adRequest, (InterstitialAd ad, LoadAdError error) =>
             {
+                _isLoadingInterstitial = false;
+
                 if (error != null || ad == null)
                 {
-                    Debug.LogWarning($"[AdManager] Error cargando Anuncio Intersticial: {error?.GetMessage()}");
+                    float delay = GetRetryDelaySeconds(_interstitialRetryAttempt);
+                    _interstitialRetryAttempt = Mathf.Min(_interstitialRetryAttempt + 1, 3);
+                    Debug.LogWarning($"[AdManager] Error cargando Anuncio Intersticial: {error?.GetMessage()}. Reintentando en {delay:F0}s...");
+                    _interstitialRetryCo = StartCoroutine(RetryLoadRoutine(delay, LoadInterstitialAd, () => _interstitialRetryCo = null));
                     return;
                 }
 
+                _interstitialRetryAttempt = 0;
                 _interstitialAd = ad;
                 Debug.Log("[AdManager] Anuncio Intersticial (Transición) LISTO.");
             });
