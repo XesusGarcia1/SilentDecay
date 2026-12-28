@@ -15,6 +15,7 @@ public class MenuScreenMain : MonoBehaviour
 
     private GUIStyle badgeStyle;
     private GUIStyle langBtnStyle;
+    private GUIStyle versionStyle;
 
     public void Init(MainMenuManager manager)
     {
@@ -30,23 +31,23 @@ public class MenuScreenMain : MonoBehaviour
         string settingsBtn = Loc("menu_ajustes", "CONFIGURACIÓN");
         string exitBtn     = Loc("menu_salir",   "SALIR DEL JUEGO");
 
-        GUILayout.Space(40);
+        GUILayout.Space(ctx.useClassicMenu ? 40 : 12);
 
-        if (MenuStyles.DrawButton($"  {playBtn}", s.PrimaryButton, ctx.CanAcceptInput, GUILayout.Height(78)))
+        if (MenuStyles.DrawButton($"  {playBtn}", s.PrimaryButton, ctx.CanAcceptInput, GUILayout.Height(ctx.useClassicMenu ? 78 : 74)))
         {
             ctx.PlayClickSound();
             ctx.GoTo(MainMenuManager.MenuState.LevelSelect);
         }
-        GUILayout.Space(28);
+        GUILayout.Space(ctx.useClassicMenu ? 28 : 22);
 
-        if (MenuStyles.DrawButton($"  {settingsBtn}", s.Button, ctx.CanAcceptInput, GUILayout.Height(72)))
+        if (MenuStyles.DrawButton($"  {settingsBtn}", s.Button, ctx.CanAcceptInput, GUILayout.Height(ctx.useClassicMenu ? 72 : 68)))
         {
             ctx.PlayClickSound();
             ctx.GoTo(MainMenuManager.MenuState.Settings);
         }
-        GUILayout.Space(28);
+        GUILayout.Space(ctx.useClassicMenu ? 28 : 22);
 
-        if (MenuStyles.DrawButton($"  {exitBtn}", s.Button, ctx.CanAcceptInput, GUILayout.Height(72)))
+        if (MenuStyles.DrawButton($"  {exitBtn}", s.Button, ctx.CanAcceptInput, GUILayout.Height(ctx.useClassicMenu ? 72 : 68)))
         {
             ctx.PlayClickSound();
             Application.Quit();
@@ -113,6 +114,31 @@ public class MenuScreenMain : MonoBehaviour
             int nextIdx = ((int)cur + 1) % 4;
             LocalizationManager.Instance.CambiarIdioma((LocalizationManager.Idioma)nextIdx);
         }
+    }
+
+    /// <summary>
+    /// Muestra la versión del juego en la esquina inferior izquierda (configurable desde MainMenuManager).
+    /// </summary>
+    public void DrawVersionLabel(MenuStyles s, float safeLeftX, float safeBottomY)
+    {
+        if (ctx == null || !ctx.showVersionLabel) return;
+
+        if (versionStyle == null)
+        {
+            versionStyle = new GUIStyle(s.SubTitle)
+            {
+                fontSize  = 17,
+                fontStyle = FontStyle.Normal,
+                alignment = TextAnchor.LowerLeft
+            };
+            versionStyle.normal.textColor = new Color(0.76f, 0.76f, 0.78f, 0.72f);
+        }
+
+        string ver = string.IsNullOrEmpty(Application.version) ? "1.0" : Application.version;
+        string labelText = ctx.isDemoBuild ? $"v{ver} DEMO" : $"v{ver}";
+
+        Rect r = new Rect(safeLeftX + 26f, safeBottomY - 46f, 420f, 30f);
+        GUI.Label(r, labelText, versionStyle);
     }
 
     /// <summary>

@@ -13,6 +13,7 @@ public class MenuScreenSettings : MonoBehaviour
     // --- VARIABLES DE CALIBRACIÓN DE BRILLO ---
     private bool isCalibratingGamma = false;
     private float tempGamma = 1.0f;
+    private float savedGammaBeforeCalib = 1.0f;
 
     public bool IsCalibrating => isCalibratingGamma;
 
@@ -37,6 +38,28 @@ public class MenuScreenSettings : MonoBehaviour
             if (pcResolutions[i].width == Screen.width && pcResolutions[i].height == Screen.height)
             { selectedResIndex = i; break; }
 #endif
+    }
+
+    public void HandleBackPressed()
+    {
+        ctx.PlayClickSound();
+        if (isCalibratingGamma)
+        {
+            GammaManager.AplicarGamma(savedGammaBeforeCalib, saveToPrefs: false);
+            isCalibratingGamma = false;
+            return;
+        }
+
+        SaveAndReturnToMain();
+    }
+
+    private void SaveAndReturnToMain()
+    {
+        PlayerPrefs.SetFloat("MouseSensitivity", ctx.mouseSensitivity);
+        PlayerPrefs.SetFloat("MasterVolume",     ctx.masterVolume);
+        PlayerPrefs.SetInt("QualityLevel",       selectedQualityIndex);
+        PlayerPrefs.Save();
+        ctx.GoTo(MainMenuManager.MenuState.Main);
     }
 
     public void Draw(MenuStyles s)
@@ -91,11 +114,7 @@ public class MenuScreenSettings : MonoBehaviour
         if (MenuStyles.DrawButton(saveBtn, s.PrimaryButton, ctx.CanAcceptInput, GUILayout.Height(60)))
         {
             ctx.PlayClickSound();
-            PlayerPrefs.SetFloat("MouseSensitivity", ctx.mouseSensitivity);
-            PlayerPrefs.SetFloat("MasterVolume",     ctx.masterVolume);
-            PlayerPrefs.SetInt("QualityLevel",       selectedQualityIndex);
-            PlayerPrefs.Save();
-            ctx.GoTo(MainMenuManager.MenuState.Main);
+            SaveAndReturnToMain();
         }
     }
 
@@ -112,7 +131,7 @@ public class MenuScreenSettings : MonoBehaviour
         AudioListener.volume = ctx.masterVolume;
         if (ctx.menuAudioSource != null) ctx.menuAudioSource.volume = ctx.masterVolume * 0.6f;
         if (ctx.sfxAudioSource  != null) ctx.sfxAudioSource.volume  = ctx.masterVolume * 0.85f;
-        GUILayout.Space(10);
+        GUILayout.Space(6);
 
         // Sensibilidad (adaptada a Móvil vs PC)
         string sensLabel = isMobile
@@ -120,7 +139,7 @@ public class MenuScreenSettings : MonoBehaviour
             : GetLocalized("Sensibilidad del Mouse", "Mouse Sensitivity", "Sensibilidade do Mouse", "Чувствительность мыши");
         GUILayout.Label($"{sensLabel}: {ctx.mouseSensitivity:F1}", s.Label);
         ctx.mouseSensitivity = GUILayout.HorizontalSlider(ctx.mouseSensitivity, 0.5f, 6.0f, s.SliderTrack, s.SliderThumb, GUILayout.Height(36f));
-        GUILayout.Space(10);
+        GUILayout.Space(6);
 
         // Tamaño de Interfaz / HUD
         float currentHudScale = PlayerPrefs.GetFloat("HUDScale", 1.25f);
@@ -132,18 +151,44 @@ public class MenuScreenSettings : MonoBehaviour
             PlayerPrefs.SetFloat("HUDScale", newHudScale);
             PlayerPrefs.Save();
         }
-        GUILayout.Space(10);
+        GUILayout.Space(8);
 
         // Idioma
         string langLabel = Loc("menu_idioma", "Idioma");
         GUILayout.Label($"{langLabel}:", s.Label);
         GUILayout.Space(4);
         DrawLanguageSelector(s);
+        GUILayout.Space(8);
+
+        // Estilo de Menú (Moderno vs Clásico)
+        string styleLabel   = GetLocalized("Estilo de Menú:", "Menu Style:", "Estilo de Menu:", "Стиль меню:");
+        string modernLabel  = GetLocalized("MODERNO", "MODERN", "MODERNO", "СОВРЕМЕННЫЙ");
+        string classicLabel = GetLocalized("CLÁSICO", "CLASSIC", "CLÁSSICO", "КЛАССИЧЕСКИЙ");
+        GUILayout.Label(styleLabel, s.Label);
+        GUILayout.Space(4);
+        GUILayout.BeginHorizontal();
+        if (MenuStyles.DrawButton(modernLabel, !ctx.useClassicMenu ? s.OptionSelected : s.OptionSelect, ctx.CanAcceptInput, GUILayout.Width(190), GUILayout.Height(40)))
+        {
+            ctx.PlayClickSound();
+            ctx.useClassicMenu = false;
+            PlayerPrefs.SetInt("MenuStyle", 0);
+            PlayerPrefs.Save();
+        }
+        GUILayout.Space(10);
+        if (MenuStyles.DrawButton(classicLabel, ctx.useClassicMenu ? s.OptionSelected : s.OptionSelect, ctx.CanAcceptInput, GUILayout.Width(190), GUILayout.Height(40)))
+        {
+            ctx.PlayClickSound();
+            ctx.useClassicMenu = true;
+            PlayerPrefs.SetInt("MenuStyle", 1);
+            PlayerPrefs.Save();
+        }
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
 
         // Pantalla completa: solo en PC (oculto en Android / iOS)
         if (!isMobile)
         {
-            GUILayout.Space(10);
+            GUILayout.Space(8);
             string fsLabel = GetLocalized("Pantalla Completa", "Full Screen", "Tela Cheia", "Полноэкранный режим");
             GUILayout.BeginHorizontal();
             GUILayout.Label(fsLabel, s.Label, GUILayout.Width(240));
@@ -227,9 +272,9 @@ public class MenuScreenSettings : MonoBehaviour
         if (PlatformUI.IsMobile)
         {
             var grayed = new GUIStyle(s.Label);
-            grayed.normal.textColor = Color.gray;
-            string nativeText = GetLocalized("Nativa del Dispositivo", "Device Native", "Nativa do Dispositivo", "Родное разрешение устройства");
-            GUILayout.Label($"{Screen.currentResolution.width}x{Screen.currentResolution.height} ({nativeText})", grayed, GUILayout.Height(40));
+            grayed.normal.textColor = new Color(0.62f, 0.62f, 0.65f);
+            string nativeLabel = global::Loc.Format("pause_native_res", Screen.currentResolution.width, Screen.currentResolution.height);
+            GUILayout.Label(nativeLabel, grayed, GUILayout.Height(40));
         }
         else
         {
@@ -237,9 +282,9 @@ public class MenuScreenSettings : MonoBehaviour
             DrawResolutionSelector(s);
 #else
             var grayed = new GUIStyle(s.Label);
-            grayed.normal.textColor = Color.gray;
-            string nativeText = GetLocalized("Nativa del Dispositivo", "Device Native", "Nativa do Dispositivo", "Родное разрешение устройства");
-            GUILayout.Label($"{Screen.currentResolution.width}x{Screen.currentResolution.height} ({nativeText})", grayed, GUILayout.Height(40));
+            grayed.normal.textColor = new Color(0.62f, 0.62f, 0.65f);
+            string nativeLabel = global::Loc.Format("pause_native_res", Screen.currentResolution.width, Screen.currentResolution.height);
+            GUILayout.Label(nativeLabel, grayed, GUILayout.Height(40));
 #endif
         }
 
@@ -256,6 +301,7 @@ public class MenuScreenSettings : MonoBehaviour
         if (MenuStyles.DrawButton($"{calibTitle} ({curGamma:F1}x)", calibBtnStyle, ctx.CanAcceptInput, GUILayout.Height(48)))
         {
             ctx.PlayClickSound();
+            savedGammaBeforeCalib = curGamma;
             tempGamma = curGamma; // Guardar valor inicial por si cancela
             isCalibratingGamma = true;
         }
@@ -359,29 +405,29 @@ public class MenuScreenSettings : MonoBehaviour
         GUILayout.Label(GetLocalized("Nivel Actual: ", "Current Level: ", "Nível Atual: ", "Текущий уровень: ") + tempGamma.ToString("F2"), s.Label);
         GUILayout.Space(10);
 
-        // Slider Horizontal Principal
+        // Slider Horizontal Principal (vista previa sin sobrescribir PlayerPrefs hasta confirmar)
         float newGamma = GUILayout.HorizontalSlider(tempGamma, 0.5f, 2.0f, s.SliderTrack, s.SliderThumb, GUILayout.Height(36f), GUILayout.Width(380));
         if (Mathf.Abs(newGamma - tempGamma) > 0.005f)
         {
             tempGamma = newGamma;
-            GammaManager.AplicarGamma(tempGamma); // Aplicar cambios a la pantalla de Unity al instante
+            GammaManager.AplicarGamma(tempGamma, saveToPrefs: false);
         }
         GUILayout.Space(10);
 
         // Botones de ajuste fino [-] y [+]
         GUILayout.BeginHorizontal(GUILayout.Width(380));
-        if (GUILayout.Button(" - 0.1 ", GUILayout.Width(100), GUILayout.Height(40)))
+        if (MenuStyles.DrawButton(" - 0.1 ", s.SmallButton, ctx.CanAcceptInput, GUILayout.Width(100), GUILayout.Height(40)))
         {
             ctx.PlayClickSound();
             tempGamma = Mathf.Clamp(tempGamma - 0.1f, 0.5f, 2.0f);
-            GammaManager.AplicarGamma(tempGamma);
+            GammaManager.AplicarGamma(tempGamma, saveToPrefs: false);
         }
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button(" + 0.1 ", GUILayout.Width(100), GUILayout.Height(40)))
+        if (MenuStyles.DrawButton(" + 0.1 ", s.SmallButton, ctx.CanAcceptInput, GUILayout.Width(100), GUILayout.Height(40)))
         {
             ctx.PlayClickSound();
             tempGamma = Mathf.Clamp(tempGamma + 0.1f, 0.5f, 2.0f);
-            GammaManager.AplicarGamma(tempGamma);
+            GammaManager.AplicarGamma(tempGamma, saveToPrefs: false);
         }
         GUILayout.EndHorizontal();
 
@@ -441,7 +487,7 @@ public class MenuScreenSettings : MonoBehaviour
         GUILayout.BeginHorizontal(GUILayout.Width(800));
 
         string btnConfirm = GetLocalized("CONFIRMAR Y GUARDAR", "CONFIRM & SAVE", "CONFIRMAR E SALVAR", "ПОДТВЕРДИТЬ И СОХРАНИТЬ");
-        if (GUILayout.Button(btnConfirm, s.Button, GUILayout.Width(380), GUILayout.Height(65)))
+        if (MenuStyles.DrawButton(btnConfirm, s.PrimaryButton, ctx.CanAcceptInput, GUILayout.Width(380), GUILayout.Height(65)))
         {
             ctx.PlayClickSound();
             PlayerPrefs.SetFloat("GammaLevel", tempGamma);
@@ -453,11 +499,10 @@ public class MenuScreenSettings : MonoBehaviour
         GUILayout.Space(20);
 
         string btnCancel = GetLocalized("  CANCELAR", "  CANCEL", "  CANCELAR", "  ОТМЕНА");
-        if (GUILayout.Button(btnCancel, s.Button, GUILayout.Width(340), GUILayout.Height(65)))
+        if (MenuStyles.DrawButton(btnCancel, s.Button, ctx.CanAcceptInput, GUILayout.Width(340), GUILayout.Height(65)))
         {
             ctx.PlayClickSound();
-            float originalGamma = PlayerPrefs.GetFloat("GammaLevel", 1.0f);
-            GammaManager.AplicarGamma(originalGamma);
+            GammaManager.AplicarGamma(savedGammaBeforeCalib, saveToPrefs: false);
             isCalibratingGamma = false;
         }
 

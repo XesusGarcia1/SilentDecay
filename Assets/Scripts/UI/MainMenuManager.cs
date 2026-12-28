@@ -28,6 +28,10 @@ public class MainMenuManager : MonoBehaviour
     [Tooltip("Marcar esta casilla en el Inspector borra el progreso guardado de campaña (PlayerPrefs) para probar como un jugador nuevo")]
     public bool resetCampaignProgress = false;
 
+    [Header("Versión visible en Menú")]
+    [Tooltip("Mostrar etiqueta discreta de versión (Application.version) en la esquina inferior izquierda del Menú Principal")]
+    public bool showVersionLabel = true;
+
     [Header("Configuración Versión Demo (PC / Pruebas)")]
     [Tooltip("Si es true, el juego se compila como Versión Demo: solo el Nivel 1 (Hospital) es jugable, los demás niveles quedan bloqueados y al terminar el Hospital muestra la pantalla de victoria Demo")]
     public bool isDemoBuild = false;
@@ -62,9 +66,11 @@ public class MainMenuManager : MonoBehaviour
     [Tooltip("Depósito: Iniciar con el mapa de guía en el inventario")]
     public bool testDepotGiveGuideMap = false;
 
-    [Header("Estilos de Botones")]
+    [Header("Estilos de Botones y Tipografía")]
     public Texture2D btnNormalTexture;
     public Texture2D btnHoverTexture;
+    [Tooltip("Fuente opcional (.ttf/.otf) para todo el menú. Asegúrate de que soporte español, portugués y cirílico si la asignas.")]
+    public Font menuFont;
 
     [Header("Redes Sociales")]
     public string instagramURL     = "https://www.instagram.com/lxesusgarcial";
@@ -87,9 +93,11 @@ public class MainMenuManager : MonoBehaviour
     [HideInInspector] public float mouseSensitivity = 2.0f;
     [HideInInspector] public float masterVolume     = 1.0f;
     [HideInInspector] public bool  isFullscreen     = true;
+    [HideInInspector] public bool  useClassicMenu   = false;
 
-    // ─── Textura de overlay ──────────────────────────────────────────────────
+    // ─── Texturas de overlay VHS / Backrooms ─────────────────────────────────
     [HideInInspector] public Texture2D sidebarTex;
+    private Texture2D scanlineTex;
 
     // ─── Subcomponentes de pantalla ──────────────────────────────────────────
     [HideInInspector] public MenuCameraController     cameraController;
@@ -173,11 +181,38 @@ public class MainMenuManager : MonoBehaviour
 
     void InitTextures()
     {
-        sidebarTex = new Texture2D(2, 2);
-        Color c = new Color(0f, 0f, 0f, 0.45f);
-        sidebarTex.SetPixel(0, 0, c); sidebarTex.SetPixel(0, 1, c);
-        sidebarTex.SetPixel(1, 0, c); sidebarTex.SetPixel(1, 1, c);
+        // Viñeta radial cinematográfica Backrooms (centro abierto al pasillo 3D, bordes oscuros para legibilidad)
+        int vigSize = 128;
+        sidebarTex = new Texture2D(vigSize, vigSize, TextureFormat.RGBA32, false);
+        sidebarTex.wrapMode = TextureWrapMode.Clamp;
+        Color[] vigPix = new Color[vigSize * vigSize];
+        for (int y = 0; y < vigSize; y++)
+        {
+            float ny = (y / (float)(vigSize - 1)) * 2f - 1f;
+            for (int x = 0; x < vigSize; x++)
+            {
+                float nx = (x / (float)(vigSize - 1)) * 2f - 1f;
+                float dist = Mathf.Sqrt(nx * nx * 0.85f + ny * ny * 1.15f);
+                float alpha = Mathf.Lerp(0.22f, 0.78f, Mathf.Clamp01(Mathf.Pow(dist * 0.82f, 1.5f)));
+                vigPix[y * vigSize + x] = new Color(0.02f, 0.025f, 0.022f, alpha);
+            }
+        }
+        sidebarTex.SetPixels(vigPix);
         sidebarTex.Apply();
+
+        // Textura ultra sutil de scanlines VHS (4 px de patrón vertical)
+        scanlineTex = new Texture2D(2, 4, TextureFormat.RGBA32, false);
+        scanlineTex.wrapMode = TextureWrapMode.Repeat;
+        scanlineTex.filterMode = FilterMode.Point;
+        Color clearLine = new Color(0f, 0f, 0f, 0f);
+        Color darkLine  = new Color(0f, 0f, 0f, 0.055f);
+        for (int y = 0; y < 4; y++)
+        {
+            Color row = (y == 0) ? darkLine : clearLine;
+            scanlineTex.SetPixel(0, y, row);
+            scanlineTex.SetPixel(1, y, row);
+        }
+        scanlineTex.Apply();
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible   = true;
@@ -189,6 +224,7 @@ public class MainMenuManager : MonoBehaviour
         masterVolume         = PlayerPrefs.GetFloat("MasterVolume", 1.0f);
         AudioListener.volume = masterVolume;
         isFullscreen         = Screen.fullScreen;
+        useClassicMenu       = PlayerPrefs.GetInt("MenuStyle", 0) == 1;
 
         int qualityIdx = PlayerPrefs.GetInt("QualityLevel", 2);
         QualitySettings.SetQualityLevel(qualityIdx, true);
@@ -261,6 +297,33 @@ public class MainMenuManager : MonoBehaviour
     {
         PlatformUI.SimulateMobileInEditor = simulateMobileInEditor;
         cameraController?.Tick();
+
+        // Soporte para botón/gesto Atrás de Android y tecla ESC en subpantallas del menú
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            HandleBackNavigation();
+        }
+    }
+
+    private void HandleBackNavigation()
+    {
+        switch (currentState)
+        {
+            case MenuState.Settings:
+                screenSettings?.HandleBackPressed();
+                break;
+
+            case MenuState.PlayOptions:
+            case MenuState.DepotOptions:
+                PlayClickSound();
+                GoTo(MenuState.LevelSelect);
+                break;
+
+            case MenuState.LevelSelect:
+                PlayClickSound();
+                GoTo(MenuState.Main);
+                break;
+        }
     }
 
     private MenuStyles cachedStyles;
@@ -272,14 +335,15 @@ public class MainMenuManager : MonoBehaviour
         Matrix4x4 svMat = GUI.matrix;
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
-        // Asegurar textura de fondo tras cambios de contexto gráfico en Android
-        if (sidebarTex == null) InitTextures();
+        // Asegurar texturas tras cambios de contexto gráfico en Android
+        if (sidebarTex == null || scanlineTex == null) InitTextures();
 
-        // Overlay oscuro sutil de pantalla completa
+        // Viñeta cinematográfica + líneas de escaneo VHS ultra tenues
         GUI.DrawTexture(new Rect(0f, 0f, vW, vH), sidebarTex);
+        GUI.DrawTextureWithTexCoords(new Rect(0f, 0f, vW, vH), scanlineTex, new Rect(0f, 0f, 1f, vH / 4f));
 
         // --- FILTRO DE BRILLO / GAMMA UI EN TIEMPO REAL ---
-        float currentGamma = PlayerPrefs.GetFloat("GammaLevel", 1.0f);
+        float currentGamma = GammaManager.ActiveGamma;
         if (currentGamma < 1.00f)
         {
             float opacity = Mathf.Lerp(0f, 0.85f, (1.00f - currentGamma) / 0.50f);
@@ -292,80 +356,181 @@ public class MainMenuManager : MonoBehaviour
         // Estilos compartidos cacheados
         if (cachedStyles == null)
         {
-            cachedStyles = new MenuStyles(btnNormalTexture, btnHoverTexture);
+            Font resolvedFont = menuFont != null ? menuFont : Resources.Load<Font>("Fonts/MenuFont");
+            cachedStyles = new MenuStyles(btnNormalTexture, btnHoverTexture, resolvedFont);
         }
         var styles = cachedStyles;
 
-        // Encabezado: Título / Logo + Cinta VHS
-        float topY = 46f;
-        float areaHeight = (titleLogo != null) ? Mathf.Max(135f, logoHeight + 44f) : 135f;
-        GUILayout.BeginArea(new Rect(0f, topY, vW, areaHeight));
-
-        if (titleLogo != null)
+        // En la pantalla principal en modo moderno: degradado lateral izquierdo cinematográfico
+        if (currentState == MenuState.Main && !useClassicMenu && styles.LeftGradientTex != null)
         {
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            float height = logoHeight;
-            float width = height * ((float)titleLogo.width / titleLogo.height);
-            GUILayout.Label(titleLogo, GUILayout.Width(width), GUILayout.Height(height));
-            GUILayout.FlexibleSpace();
-            GUILayout.EndHorizontal();
+            GUI.DrawTexture(new Rect(0f, 0f, vW, vH), styles.LeftGradientTex);
+        }
+
+        // Esquinas sutiles de visor de cámara VHS (estética Backrooms Found Footage)
+        Rect safeGuiAll = PlatformUI.GetSafeAreaGUI();
+        float safeLeft   = safeGuiAll.x / scale;
+        float safeTop    = safeGuiAll.y / scale;
+        float safeWidth  = safeGuiAll.width / scale;
+        float safeHeight = safeGuiAll.height / scale;
+        DrawViewfinderCorners(styles.WhiteTex, safeLeft, safeTop, safeWidth, safeHeight);
+
+        int secs = Mathf.Max(1, Mathf.FloorToInt(Time.unscaledTime) + 1);
+        string liveTime = string.Format("{0:00}:{1:00}:{2:00}", (secs / 3600) % 24, (secs / 60) % 60, secs % 60);
+        bool recBlink = (Mathf.FloorToInt(Time.unscaledTime * 2f) % 2) == 0;
+        string recDot = recBlink ? "<color=#DF2A24>●</color>" : "<color=#55201E>●</color>";
+        string vhsStripText = $"{recDot} REC  {liveTime}  |  VHS  |  BACKROOMS ARCHIVE  |  OCT.24 1997";
+
+        // Transición suave (fade-in 0.20s) al cambiar de pantalla para fluidez moderna
+        float screenAlpha = Mathf.Clamp01((Time.unscaledTime - stateChangedTime) / 0.20f);
+
+        if (currentState == MenuState.Main && !useClassicMenu)
+        {
+            // ─── COMPOSICIÓN MODERNA ASIMÉTRICA (IZQUIERDA) EN MENÚ PRINCIPAL ───
+            float colX = safeLeft + 78f;
+            float colW = Mathf.Min(560f, safeWidth * 0.50f);
+            float headerH = (titleLogo != null) ? Mathf.Max(155f, logoHeight + 52f) : 145f;
+            float buttonsH = 350f;
+            float totalBlockH = headerH + 22f + buttonsH;
+            float blockTopY = Mathf.Clamp((vH - totalBlockH) * 0.44f, safeTop + 68f, vH - totalBlockH - 72f);
+
+            // Línea vertical fina de acento carmesí junto al bloque del menú
+            Color prevBarCol = GUI.color;
+            GUI.color = new Color(0.80f, 0.16f, 0.14f, 0.65f * screenAlpha);
+            GUI.DrawTexture(new Rect(colX - 20f, blockTopY + 8f, 2f, totalBlockH - 36f), styles.WhiteTex);
+            GUI.color = prevBarCol;
+
+            // Encabezado (Logo + cinta VHS viva alineados a la izquierda)
+            GUILayout.BeginArea(new Rect(colX, blockTopY, colW + 120f, headerH));
+            if (titleLogo != null)
+            {
+                float height = logoHeight;
+                float width = Mathf.Min(colW + 80f, height * ((float)titleLogo.width / titleLogo.height));
+                GUILayout.Label(titleLogo, GUILayout.Width(width), GUILayout.Height(height));
+            }
+            else
+            {
+                GUIStyle leftTitle = new GUIStyle(styles.Title) { alignment = TextAnchor.MiddleLeft };
+                GUILayout.Label(gameTitle, leftTitle, GUILayout.Height(70));
+            }
+
+            GUILayout.Space(6);
+            GUIStyle leftSub = new GUIStyle(styles.SubTitle) { alignment = TextAnchor.MiddleLeft, fontSize = 16 };
+            GUILayout.Label(vhsStripText, leftSub, GUILayout.Height(24));
+            GUILayout.EndArea();
+
+            // Botones principales alineados a la izquierda
+            Color prevGuiColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.15f, 1f, screenAlpha));
+            GUILayout.BeginArea(new Rect(colX, blockTopY + headerH + 14f, colW, buttonsH));
+            screenMain?.Draw(styles);
+            GUILayout.EndArea();
+            GUI.color = prevGuiColor;
         }
         else
         {
-            GUILayout.Label(gameTitle, styles.Title, GUILayout.Height(65));
+            // ─── COMPOSICIÓN CENTRADA PARA SUBPANTALLAS (CAPÍTULOS, OPCIONES, AJUSTES) ───
+            float topY = 46f;
+            float areaHeight = (titleLogo != null) ? Mathf.Max(135f, logoHeight + 44f) : 135f;
+            GUILayout.BeginArea(new Rect(0f, topY, vW, areaHeight));
+
+            if (titleLogo != null)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
+                float height = logoHeight;
+                float width = height * ((float)titleLogo.width / titleLogo.height);
+                GUILayout.Label(titleLogo, GUILayout.Width(width), GUILayout.Height(height));
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                GUILayout.Label(gameTitle, styles.Title, GUILayout.Height(65));
+            }
+
+            GUILayout.Label(vhsStripText, styles.SubTitle, GUILayout.Height(24));
+            GUILayout.EndArea();
+
+            bool isSettingsCalibrating = (currentState == MenuState.Settings && screenSettings != null && screenSettings.IsCalibrating);
+            float logoAreaBottom = topY + areaHeight + 10f;
+            float availableH = vH - logoAreaBottom - 24f;
+
+            float menuW = (currentState == MenuState.LevelSelect) ? 1060f :
+                          (currentState == MenuState.PlayOptions || currentState == MenuState.DepotOptions) ? 1060f :
+                          (isSettingsCalibrating ? 840f : (currentState == MenuState.Settings ? 780f : 600f));
+            menuW = Mathf.Min(menuW, vW - 60f);
+
+            float menuH = isSettingsCalibrating ? Mathf.Min(650f, availableH) : Mathf.Min(780f, availableH);
+            float menuY = logoAreaBottom;
+
+            Color prevGuiColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.15f, 1f, screenAlpha));
+
+            Rect areaRect = new Rect((vW - menuW) * 0.5f, menuY, menuW, menuH);
+            if (currentState != MenuState.Main && currentState != MenuState.LevelSelect)
+            {
+                GUILayout.BeginArea(areaRect, styles.PanelBox);
+            }
+            else
+            {
+                GUILayout.BeginArea(areaRect);
+            }
+            GUILayout.Space(8);
+
+            switch (currentState)
+            {
+                case MenuState.Main:         screenMain?.Draw(styles);         break;
+                case MenuState.LevelSelect:  screenLevelSelect?.Draw(styles);  break;
+                case MenuState.PlayOptions:  screenPlayOptions?.Draw(styles);  break;
+                case MenuState.DepotOptions: screenDepotOptions?.Draw(styles); break;
+                case MenuState.Settings:     screenSettings?.Draw(styles);     break;
+            }
+
+            GUILayout.EndArea();
+            GUI.color = prevGuiColor;
         }
 
-        GUILayout.Label("• REC  00:00:01  |  VHS  |  BACKROOMS  |  OCT.24 1997", styles.SubTitle, GUILayout.Height(24));
-        GUILayout.EndArea();
-
-        // El contenido siempre arranca debajo del logo+VHS, centrado en el ancho virtual real
-        bool isSettingsCalibrating = (currentState == MenuState.Settings && screenSettings != null && screenSettings.IsCalibrating);
-        float logoAreaBottom = topY + areaHeight + 10f;
-        float availableH = vH - logoAreaBottom - 24f;
-
-        float menuW = (currentState == MenuState.LevelSelect) ? 1060f :
-                      (currentState == MenuState.PlayOptions || currentState == MenuState.DepotOptions) ? 1060f :
-                      (isSettingsCalibrating ? 840f : (currentState == MenuState.Settings ? 780f : 600f));
-        menuW = Mathf.Min(menuW, vW - 60f);
-
-        float menuH = isSettingsCalibrating ? Mathf.Min(650f, availableH) : Mathf.Min(780f, availableH);
-        float menuY = logoAreaBottom;
-
-        // Contenedor con marco oscuro limpio en subpantallas para mejorar contraste y UX
-        Rect areaRect = new Rect((vW - menuW) * 0.5f, menuY, menuW, menuH);
-        if (currentState != MenuState.Main && currentState != MenuState.LevelSelect)
-        {
-            GUILayout.BeginArea(areaRect, styles.PanelBox);
-        }
-        else
-        {
-            GUILayout.BeginArea(areaRect);
-        }
-        GUILayout.Space(8);
-
-        switch (currentState)
-        {
-            case MenuState.Main:         screenMain?.Draw(styles);         break;
-            case MenuState.LevelSelect:  screenLevelSelect?.Draw(styles);  break;
-            case MenuState.PlayOptions:  screenPlayOptions?.Draw(styles);  break;
-            case MenuState.DepotOptions: screenDepotOptions?.Draw(styles); break;
-            case MenuState.Settings:     screenSettings?.Draw(styles);     break;
-        }
-
-        GUILayout.EndArea();
-
-        // Redes sociales + selector rápido de idioma ÚNICAMENTE en la pantalla principal (evita solapamientos con Ajustes)
+        // Redes sociales + selector rápido de idioma + versión ÚNICAMENTE en la pantalla principal
         if (currentState == MenuState.Main)
         {
             Rect safeGui = PlatformUI.GetSafeAreaGUI();
-            float rightMargin = (Screen.width - (safeGui.x + safeGui.width)) / scale;
-            float topMargin   = safeGui.y / scale;
+            float leftMargin   = safeGui.x / scale;
+            float rightMargin  = (Screen.width - (safeGui.x + safeGui.width)) / scale;
+            float topMargin    = safeGui.y / scale;
+            float bottomMargin = (Screen.height - (safeGui.y + safeGui.height)) / scale;
             screenMain?.DrawSocialButtons(vW - rightMargin, vH);
             screenMain?.DrawQuickLanguageSelector(styles, vW - rightMargin, topMargin);
+            screenMain?.DrawVersionLabel(styles, leftMargin, vH - bottomMargin);
         }
 
         GUI.matrix = svMat;
+    }
+
+    private void DrawViewfinderCorners(Texture2D whiteTex, float x, float y, float w, float h)
+    {
+        if (whiteTex == null) return;
+        float pad = 20f;
+        float len = 28f;
+        float thick = 2f;
+
+        Color prev = GUI.color;
+        GUI.color = new Color(0.84f, 0.82f, 0.74f, 0.30f);
+
+        // Top-Left
+        GUI.DrawTexture(new Rect(x + pad, y + pad, len, thick), whiteTex);
+        GUI.DrawTexture(new Rect(x + pad, y + pad, thick, len), whiteTex);
+        // Top-Right
+        GUI.DrawTexture(new Rect(x + w - pad - len, y + pad, len, thick), whiteTex);
+        GUI.DrawTexture(new Rect(x + w - pad - thick, y + pad, thick, len), whiteTex);
+        // Bottom-Left
+        GUI.DrawTexture(new Rect(x + pad, y + h - pad - thick, len, thick), whiteTex);
+        GUI.DrawTexture(new Rect(x + pad, y + h - pad - len, thick, len), whiteTex);
+        // Bottom-Right
+        GUI.DrawTexture(new Rect(x + w - pad - len, y + h - pad - thick, len, thick), whiteTex);
+        GUI.DrawTexture(new Rect(x + w - pad - thick, y + h - pad - len, thick, len), whiteTex);
+
+        GUI.color = prev;
     }
 
     private void CheckSaveDataVersion()

@@ -79,8 +79,8 @@ public class MenuScreenDepotOptions : MonoBehaviour
         GUILayout.Space(5);
         DrawSelector(s, new[] { "ETHAN", "NORA" }, ref selectedCharacterIndex);
         string charDesc = selectedCharacterIndex == 0
-            ? (isEN ? "Male Character (Ethan)" : isRU ? "Мужской персонаж (Ethan)" : "Personaje Masculino (Ethan)")
-            : (isEN ? "Female Character (Nora)" : isRU ? "Женский персонаж (Nora)" : "Personaje Femenino (Nora)");
+            ? (isEN ? "Male Character (Ethan)" : isPT ? "Personagem Masculino (Ethan)" : isRU ? "Мужской персонаж (Ethan)" : "Personaje Masculino (Ethan)")
+            : (isEN ? "Female Character (Nora)" : isPT ? "Personagem Feminino (Nora)" : isRU ? "Женский персонаж (Nora)" : "Personaje Femenino (Nora)");
         GUILayout.Label(charDesc, s.SubTitle);
 
         GUILayout.EndVertical();
