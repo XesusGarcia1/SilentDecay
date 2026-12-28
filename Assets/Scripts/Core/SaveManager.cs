@@ -15,6 +15,7 @@ public static class SaveManager
     public const string KEY_HOSPITAL_COMPLETED = "Campaign_HospitalCompleted";
     public const string KEY_TUNNELS_COMPLETED  = "Campaign_TunnelsCompleted";
     public const string KEY_DEPOT_COMPLETED    = "Campaign_DepotCompleted";
+    public const string KEY_FOREST_COMPLETED   = "Campaign_ForestCompleted";
     public const string KEY_FULL_GAME_OWNED    = "Entitlement_FullGame";
     public const string KEY_OWNED_MAP_PREFIX   = "Entitlement_Map_";
 
@@ -39,6 +40,7 @@ public static class SaveManager
     public static bool IsHospitalCompleted => PlayerPrefs.GetInt(KEY_HOSPITAL_COMPLETED, 0) == 1;
     public static bool IsTunnelsCompleted  => PlayerPrefs.GetInt(KEY_TUNNELS_COMPLETED, 0) == 1;
     public static bool IsDepotCompleted    => PlayerPrefs.GetInt(KEY_DEPOT_COMPLETED, 0) == 1;
+    public static bool IsForestCompleted   => PlayerPrefs.GetInt(KEY_FOREST_COMPLETED, 0) == 1;
 
     public static void MarkHospitalCompleted()
     {
@@ -62,11 +64,19 @@ public static class SaveManager
         OnProgressOrEntitlementsUpdated?.Invoke();
     }
 
+    public static void MarkForestCompleted()
+    {
+        PlayerPrefs.SetInt(KEY_FOREST_COMPLETED, 1);
+        PlayerPrefs.Save();
+        OnProgressOrEntitlementsUpdated?.Invoke();
+    }
+
     public static void ResetCampaignProgress()
     {
         PlayerPrefs.DeleteKey(KEY_HOSPITAL_COMPLETED);
         PlayerPrefs.DeleteKey(KEY_TUNNELS_COMPLETED);
         PlayerPrefs.DeleteKey(KEY_DEPOT_COMPLETED);
+        PlayerPrefs.DeleteKey(KEY_FOREST_COMPLETED);
         PlayerPrefs.DeleteKey("Campaign_HospitalUnlocked");
         PlayerPrefs.DeleteKey("Campaign_TunnelsUnlocked");
         PlayerPrefs.DeleteKey("Campaign_HospitalTunnelsCompleted");

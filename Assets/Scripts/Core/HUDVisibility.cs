@@ -123,6 +123,10 @@ public class HUDVisibility : MonoBehaviour
         if (TutorialMapLogic.Instance != null && TutorialMapLogic.Instance.isVictoryActive)
             return true;
 
+        if (SilentDecay.Forest.ForestLoopGameLogic.Instance != null &&
+            (SilentDecay.Forest.ForestLoopGameLogic.Instance.IsVictoryActive || SilentDecay.Forest.ForestLoopGameLogic.Instance.VictoryFadeAlpha > 0.01f))
+            return true;
+
         if (cachedHospitalGen != null && cachedHospitalGen.isMenuMode)
             return true;
 

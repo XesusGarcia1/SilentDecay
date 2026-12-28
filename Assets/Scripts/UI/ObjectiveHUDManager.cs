@@ -15,7 +15,8 @@ public class ObjectiveHUDManager : MonoBehaviour
         None,
         Hospital,
         Tunnels,
-        Depot
+        Depot,
+        Forest
     }
 
     private MapMode currentMap = MapMode.None;
@@ -123,6 +124,11 @@ public class ObjectiveHUDManager : MonoBehaviour
         {
             currentMap = MapMode.Depot;
         }
+        else if (sceneName.IndexOf("Forest", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 sceneName.IndexOf("Bosque", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            currentMap = MapMode.Forest;
+        }
         else
         {
             currentMap = MapMode.None;
@@ -218,6 +224,10 @@ public class ObjectiveHUDManager : MonoBehaviour
 
             case MapMode.Depot:
                 nextText = ComputeDepotObjective(out urgent);
+                break;
+
+            case MapMode.Forest:
+                nextText = ComputeForestObjective(out urgent);
                 break;
         }
 
@@ -386,6 +396,34 @@ public class ObjectiveHUDManager : MonoBehaviour
         }
 
         return Loc.Get("obj_depot_keys");
+    }
+
+    private string ComputeForestObjective(out bool urgent)
+    {
+        urgent = false;
+
+        if (Monsters.ElVelado.ElVeladoAIController.Instance != null &&
+            Monsters.ElVelado.ElVeladoAIController.Instance.IsHunting)
+        {
+            urgent = true;
+            return Loc.Get("obj_forest_survive");
+        }
+
+        if (SilentDecay.Forest.ForestLoopGameLogic.Instance != null)
+        {
+            if (SilentDecay.Forest.ForestLoopGameLogic.Instance.IsExitUnlocked)
+            {
+                return Loc.Get("obj_forest_exit");
+            }
+
+            return Loc.Format(
+                "obj_forest_trails",
+                SilentDecay.Forest.ForestLoopGameLogic.Instance.CurrentStage,
+                SilentDecay.Forest.ForestLoopGameLogic.Instance.RequiredStages
+            );
+        }
+
+        return "";
     }
 
     private bool ShouldHideHUD()
