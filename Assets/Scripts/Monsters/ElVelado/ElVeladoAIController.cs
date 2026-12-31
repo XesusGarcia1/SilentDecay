@@ -26,6 +26,7 @@ namespace Monsters.ElVelado
             Stalking,
             Transforming,
             Hunting,
+            Stunned,
             Cooldown
         }
 
@@ -41,7 +42,7 @@ namespace Monsters.ElVelado
         [SerializeField] private VeladoState currentState = VeladoState.Camouflaged;
         [SerializeField] private CamouflageForm currentForm = CamouflageForm.Tree;
         public VeladoState CurrentState => currentState;
-        public bool IsHunting => currentState == VeladoState.Hunting || currentState == VeladoState.Transforming;
+        public bool IsHunting => currentState == VeladoState.Hunting || currentState == VeladoState.Transforming || currentState == VeladoState.Stunned;
 
         [Header("Modelos Intercambiables (Deja vacío para usar prototipo automático)")]
         [Tooltip("Prefab de El Velado en su forma real (~2.8m). Cuando tengas tu modelo con Mixamo, arrástralo aquí.")]
@@ -75,13 +76,33 @@ namespace Monsters.ElVelado
         public float stareTriggerSeconds = 2.4f;
         public float campTriggerSeconds = 16.0f;
 
+        [Header("Contraataque del Jugador (Linterna y Sigilo)")]
+        [Tooltip("Segundos iluminando a El Velado durante una caza para deslumbrarlo.")]
+        public float flashStunHoldSeconds = 0.95f;
+        [Tooltip("Segundos que El Velado queda aturdido y retrocediendo.")]
+        public float flashStunDuration = 3.2f;
+        [Tooltip("Enfriamiento antes de poder volver a deslumbrarlo.")]
+        public float flashStunCooldown = 7.0f;
+        [Tooltip("Distancia máxima para deslumbrarlo con la linterna.")]
+        public float flashStunRange = 17.5f;
+        [Tooltip("Consumo extra de batería al provocar el destello de aturdimiento.")]
+        public float flashStunBatteryCost = 6.0f;
+        [Tooltip("Distancia a partir de la cual apagar la linterna y caminar despacio rompe su rastro más rápido.")]
+        public float stealthBreakDistance = 12.0f;
+
         // Referencias internas
         private Transform playerTransform;
         private CharacterController playerCC;
         private PlayerHealth playerHealth;
+        private FlashlightController playerFlashlight;
         private NavMeshAgent navAgent;
         private AudioSource sfxSource;
         private AudioSource loopSource;
+
+        // Tensión progresiva (0..1 según avance de cruces) y distorsión VHS de paranoia
+        private float tensionFactor = 0f;
+        private float paranoiaVisualIntensity = 0f;
+        private Texture2D vhsGlitchTex;
 
         // Raíces visuales
         private GameObject realFormRoot;
@@ -98,6 +119,11 @@ namespace Monsters.ElVelado
         private float stareTimer = 0f;
         private float noiseMeter = 0f;
         private float campTimer = 0f;
+        private float flashExposureTimer = 0f;
+        private float nextStunAllowedTime = 0f;
+        private float remainingHuntTime = 0f;
+        private bool stunTipShown = false;
+        private bool lostByStealth = false;
         private Vector3 campAnchorPos;
         private Vector3 baseVisualScale = Vector3.one;
         private bool campWarningShown = false;
@@ -114,7 +140,17 @@ namespace Monsters.ElVelado
 
         private void OnDestroy()
         {
+            if (playerFlashlight != null) playerFlashlight.isGlitchedByMonster = false;
+            if (vhsGlitchTex != null) Destroy(vhsGlitchTex);
             if (Instance == this) Instance = null;
+        }
+
+        /// <summary>
+        /// Escalado de agresividad/paranoia conforme el jugador avanza en el bucle (0.0 a 1.0).
+        /// </summary>
+        public void SetTensionFactor(float factor)
+        {
+            tensionFactor = Mathf.Clamp01(factor);
         }
 
         private void Start()
@@ -214,6 +250,9 @@ namespace Monsters.ElVelado
             stareTimer = 0f;
             noiseMeter = Mathf.Max(0f, noiseMeter * 0.4f);
             campTimer = 0f;
+            flashExposureTimer = 0f;
+            remainingHuntTime = 0f;
+            lostByStealth = false;
             campWarningShown = false;
             if (playerTransform != null) campAnchorPos = playerTransform.position;
 
@@ -266,6 +305,8 @@ namespace Monsters.ElVelado
             {
                 playerHealth = playerTransform.GetComponentInChildren<PlayerHealth>();
                 if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
+                playerFlashlight = playerTransform.GetComponentInChildren<FlashlightController>();
+                if (playerFlashlight == null) playerFlashlight = FindFirstObjectByType<FlashlightController>();
             }
         }
 
@@ -282,10 +323,13 @@ namespace Monsters.ElVelado
             if (playerHealth != null && playerHealth.IsDead)
             {
                 StopHuntAudio();
+                if (playerFlashlight != null) playerFlashlight.isGlitchedByMonster = false;
+                paranoiaVisualIntensity = 0f;
                 return;
             }
 
             UpdateRuleParanoia();
+            UpdateParanoiaAtmosphere();
 
             switch (currentState)
             {
@@ -301,6 +345,9 @@ namespace Monsters.ElVelado
                 case VeladoState.Hunting:
                     TickHunting();
                     break;
+                case VeladoState.Stunned:
+                    TickStunned();
+                    break;
                 case VeladoState.Cooldown:
                     TickCooldown();
                     break;
@@ -311,7 +358,7 @@ namespace Monsters.ElVelado
 
         private void UpdateRuleParanoia()
         {
-            if (currentState == VeladoState.Hunting || currentState == VeladoState.Transforming || currentState == VeladoState.Cooldown)
+            if (currentState == VeladoState.Hunting || currentState == VeladoState.Transforming || currentState == VeladoState.Stunned || currentState == VeladoState.Cooldown)
                 return;
 
             float distToPlayer = Vector3.Distance(transform.position, playerTransform.position);
@@ -445,8 +492,9 @@ namespace Monsters.ElVelado
                 nextRepositionTime = Time.time + Random.Range(repositionInterval * 0.85f, repositionInterval * 1.4f);
                 if (TryRelocateOutOfSight(preferCloseToPlayer: false))
                 {
-                    // 35% de probabilidad de aparecer acechando en su forma real entre la niebla
-                    if (Random.value < 0.35f)
+                    // Probabilidad de aparecer acechando escala de 25% al inicio hasta 55% en los últimos cruces
+                    float stalkChance = Mathf.Lerp(0.25f, 0.55f, tensionFactor);
+                    if (Random.value < stalkChance)
                     {
                         EnterStalkingState();
                     }
@@ -480,8 +528,8 @@ namespace Monsters.ElVelado
             stateTimer += Time.deltaTime;
             FacePlayerSmooth(2.5f);
 
-            // Balanceo antinatural en silencio
-            if (realFormRoot != null)
+            // Balanceo procedural solo si no hay Animator esquelético real
+            if (realAnimator == null && realFormRoot != null)
             {
                 float sway = Mathf.Sin(Time.time * 1.35f) * 3.5f;
                 realFormRoot.transform.localRotation = Quaternion.Euler(0f, 0f, sway);
@@ -547,10 +595,12 @@ namespace Monsters.ElVelado
             }
         }
 
-        private void EnterHuntingState()
+        private void EnterHuntingState(float customDuration = -1f)
         {
             currentState = VeladoState.Hunting;
-            stateTimer = huntDuration;
+            stateTimer = customDuration > 0.5f ? customDuration : huntDuration;
+            flashExposureTimer = 0f;
+            lostByStealth = false;
             ShowVisual(showRealForm: true, form: currentForm);
 
             // Activar NavMeshAgent solo si existe NavMesh bajo el monstruo
@@ -602,9 +652,48 @@ namespace Monsters.ElVelado
                 return;
             }
 
+            // ─── CONTRAATAQUE 1: DESLUMBRAR CON LINTERNA EN CAZA ───
+            bool flashlightOn = IsPlayerFlashlightOn();
+            if (flashlightOn && Time.time >= nextStunAllowedTime && IsPlayerAimingAtVelado(flashStunRange, 0.86f))
+            {
+                flashExposureTimer += Time.deltaTime;
+                if (flashExposureTimer >= flashStunHoldSeconds)
+                {
+                    flashExposureTimer = 0f;
+                    if (playerFlashlight != null && playerFlashlight.useBattery)
+                    {
+                        playerFlashlight.currentBattery = Mathf.Max(0f, playerFlashlight.currentBattery - flashStunBatteryCost);
+                    }
+                    remainingHuntTime = Mathf.Max(4.5f, stateTimer - 1.5f);
+                    EnterStunnedState();
+                    return;
+                }
+            }
+            else
+            {
+                flashExposureTimer = Mathf.Max(0f, flashExposureTimer - Time.deltaTime * 1.4f);
+            }
+
+            // ─── CONTRAATAQUE 2: SIGILO (APAGAR LINTERNA LEJOS Y NO CORRER) ───
+            float playerHorizSpeed = 0f;
+            if (playerCC != null)
+            {
+                Vector3 pv = playerCC.velocity;
+                playerHorizSpeed = new Vector2(pv.x, pv.z).magnitude;
+            }
+            bool stealthHiding = !flashlightOn && dist >= stealthBreakDistance && playerHorizSpeed < 5.2f;
+            if (stealthHiding)
+            {
+                stateTimer -= Time.deltaTime * 1.6f; // Drena 2.6x más rápido el rastro
+                lostByStealth = true;
+            }
+
+            float activeSpeed = stealthHiding ? huntSpeed * 0.78f : huntSpeed;
+
             // Movimiento de persecución (NavMesh si está horneado, o persecución fluida directa como respaldo)
             if (navAgent != null && navAgent.enabled && navAgent.isOnNavMesh)
             {
+                navAgent.speed = activeSpeed;
                 navAgent.SetDestination(playerTransform.position);
             }
             else
@@ -615,7 +704,10 @@ namespace Monsters.ElVelado
                 {
                     dir = Quaternion.Euler(0f, 38f, 0f) * dir;
                 }
-                transform.position += dir * (huntSpeed * Time.deltaTime);
+                transform.position += dir * (activeSpeed * Time.deltaTime);
+                Vector3 p = transform.position;
+                p.y = SilentDecay.Forest.ForestEnvironmentBuilder.SampleTerrainHeight(p.x, p.z);
+                transform.position = p;
                 FacePlayerSmooth(10f);
             }
 
@@ -628,10 +720,75 @@ namespace Monsters.ElVelado
                 realFormRoot.transform.localRotation = Quaternion.Euler(8f, 0f, tilt);
             }
 
-            // Fin de caza si el jugador sobrevive o logra alejarse mucho en la niebla
+            // Fin de caza si el jugador sobrevive, rompe el rastro en la oscuridad o se aleja en la niebla
             if (stateTimer <= 0f || dist > 30f)
             {
+                if (lostByStealth)
+                {
+                    PlayerMonologueManager.ShowLocalized("monologue_forest_velado_lost", 3.8f);
+                }
                 EnterCooldownState();
+            }
+        }
+
+        private void EnterStunnedState()
+        {
+            currentState = VeladoState.Stunned;
+            stateTimer = flashStunDuration;
+            nextStunAllowedTime = Time.time + flashStunDuration + flashStunCooldown;
+            DisableAgent();
+            StopHuntAudio();
+            FacePlayerInstant();
+
+            if (realAnimator != null)
+            {
+                TrySetBool(realAnimator, "IsHunting", false);
+                TrySetFloat(realAnimator, "Speed", 0f);
+                TrySetTrigger(realAnimator, "Transform"); // Dispara Zombie Scream / retroceso
+            }
+
+            if (transformClip != null && sfxSource != null)
+                sfxSource.PlayOneShot(transformClip, 1.0f);
+            else
+                PlayWoodCreak(1.0f);
+
+            if (!stunTipShown)
+            {
+                stunTipShown = true;
+                PlayerMonologueManager.ShowLocalized("monologue_forest_velado_stunned", 3.6f);
+            }
+        }
+
+        private void TickStunned()
+        {
+            stateTimer -= Time.deltaTime;
+            FacePlayerSmooth(3f);
+
+            // Retroceso tenso al recibir el destello de la linterna
+            if (realFormRoot != null)
+            {
+                float shake = Mathf.Sin(Time.time * 42f) * 0.055f;
+                realFormRoot.transform.localPosition = new Vector3(shake, 0f, -shake * 0.4f);
+            }
+
+            if (stateTimer <= 0f)
+            {
+                if (realFormRoot != null)
+                {
+                    realFormRoot.transform.localPosition = Vector3.zero;
+                    realFormRoot.transform.localRotation = Quaternion.identity;
+                }
+
+                // Si el jugador logró alejarse lo suficiente mientras estaba aturdido, abandona la caza
+                float dist = playerTransform != null ? Vector3.Distance(transform.position, playerTransform.position) : 0f;
+                if (dist > 24f)
+                {
+                    EnterCooldownState();
+                }
+                else
+                {
+                    EnterHuntingState(remainingHuntTime);
+                }
             }
         }
 
@@ -683,7 +840,20 @@ namespace Monsters.ElVelado
             return dist < 24f;
         }
 
+        private bool IsPlayerFlashlightOn()
+        {
+            return playerFlashlight != null
+                && playerFlashlight.flashlightLight != null
+                && playerFlashlight.flashlightLight.enabled
+                && playerFlashlight.currentBattery > 0.5f;
+        }
+
         private bool IsPlayerStaringDirectly(float maxRange)
+        {
+            return IsPlayerAimingAtVelado(maxRange, 0.91f);
+        }
+
+        private bool IsPlayerAimingAtVelado(float maxRange, float minDot)
         {
             Camera cam = Camera.main;
             if (cam == null) return false;
@@ -694,7 +864,7 @@ namespace Monsters.ElVelado
             if (dist > maxRange || dist < 0.5f) return false;
 
             float dot = Vector3.Dot(cam.transform.forward, toTarget / dist);
-            return dot > 0.91f;
+            return dot > minDot;
         }
 
         private bool TryRelocateOutOfSight(bool preferCloseToPlayer)
@@ -755,6 +925,7 @@ namespace Monsters.ElVelado
         private void WarpTo(Vector3 pos)
         {
             if (navAgent != null && navAgent.enabled) navAgent.enabled = false;
+            pos.y = SilentDecay.Forest.ForestEnvironmentBuilder.SampleTerrainHeight(pos.x, pos.z);
             transform.position = pos;
         }
 
@@ -808,6 +979,105 @@ namespace Monsters.ElVelado
             if (loopSource != null && loopSource.isPlaying) loopSource.Stop();
         }
 
+        // ─── PARANOIA ACTIVA: PARPADEO DE LINTERNA + ESTÁTICA VHS ─────────────
+
+        private void UpdateParanoiaAtmosphere()
+        {
+            float dist = Vector3.Distance(transform.position, playerTransform.position);
+
+            // 1. Parpadeo sutil de linterna (pausado cuando el jugador lo está deslumbrando activamente)
+            bool activelyStunning = currentState == VeladoState.Hunting && flashExposureTimer > 0.08f;
+            bool triggerGlitch = !activelyStunning && (
+                currentState == VeladoState.Transforming ||
+                (currentState == VeladoState.Hunting && dist < 16f) ||
+                (currentState == VeladoState.Stalking && dist < 13f) ||
+                (currentState == VeladoState.Camouflaged && dist < 7.2f));
+
+            if (playerFlashlight != null)
+            {
+                playerFlashlight.isGlitchedByMonster = triggerGlitch;
+            }
+
+            // 2. Intensidad de distorsión VHS en pantalla (al mirarlo fijamente, transformar o ser cazado)
+            float targetParanoia = 0f;
+            if (currentState == VeladoState.Hunting)
+            {
+                targetParanoia = Mathf.Lerp(0.85f, 0.25f, Mathf.Clamp01(dist / 22f));
+            }
+            else if (currentState == VeladoState.Transforming)
+            {
+                targetParanoia = 0.75f;
+            }
+            else if (stareTimer > 0.25f)
+            {
+                targetParanoia = Mathf.Clamp01(stareTimer / Mathf.Max(0.5f, stareTriggerSeconds)) * 0.65f;
+            }
+
+            paranoiaVisualIntensity = Mathf.MoveTowards(paranoiaVisualIntensity, targetParanoia, Time.deltaTime * 2.4f);
+        }
+
+        private void OnGUI()
+        {
+            bool showFlashBar = currentState == VeladoState.Hunting && flashExposureTimer > 0.08f && flashStunHoldSeconds > 0.01f;
+            if (paranoiaVisualIntensity <= 0.02f && !showFlashBar) return;
+            if (Time.timeScale == 0f || HUDVisibility.ShouldHideGameplayHUD()) return;
+
+            if (vhsGlitchTex == null)
+            {
+                vhsGlitchTex = new Texture2D(2, 2);
+                for (int x = 0; x < 2; x++)
+                    for (int y = 0; y < 2; y++)
+                        vhsGlitchTex.SetPixel(x, y, Color.white);
+                vhsGlitchTex.Apply();
+            }
+
+            int prevDepth = GUI.depth;
+            GUI.depth = 15;
+            Color prevColor = GUI.color;
+
+            if (paranoiaVisualIntensity > 0.02f)
+            {
+                // Bandas horizontales breves de interferencia VHS cuando El Velado te mira o te caza
+                int bands = Mathf.Clamp(Mathf.RoundToInt(paranoiaVisualIntensity * 6f), 1, 6);
+                for (int i = 0; i < bands; i++)
+                {
+                    float seed = Mathf.Floor(Time.unscaledTime * 18f) + i * 31.7f;
+                    float yNorm = Mathf.PerlinNoise(seed * 0.37f, i * 1.9f);
+                    float hPx = Mathf.Lerp(2f, 10f, Mathf.PerlinNoise(i * 4.1f, seed * 0.23f));
+                    float alpha = paranoiaVisualIntensity * Random.Range(0.08f, 0.20f);
+                    GUI.color = (i % 2 == 0)
+                        ? new Color(0.85f, 0.88f, 0.82f, alpha)
+                        : new Color(0.05f, 0.04f, 0.04f, alpha * 1.4f);
+                    GUI.DrawTexture(new Rect(0f, yNorm * Screen.height, Screen.width, hPx), vhsGlitchTex);
+                }
+
+                // Sutil oscurecimiento periférico superior/inferior (tensión de cámara)
+                float edgeAlpha = paranoiaVisualIntensity * 0.28f;
+                GUI.color = new Color(0.02f, 0.01f, 0.01f, edgeAlpha);
+                float edgeH = Screen.height * 0.09f;
+                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, edgeH), vhsGlitchTex);
+                GUI.DrawTexture(new Rect(0f, Screen.height - edgeH, Screen.width, edgeH), vhsGlitchTex);
+            }
+
+            // Indicador discreto bajo la mira cuando el haz de linterna está quemando/deslumbrando a El Velado
+            if (showFlashBar)
+            {
+                float prog = Mathf.Clamp01(flashExposureTimer / flashStunHoldSeconds);
+                float barW = Mathf.Clamp(Screen.width * 0.14f, 110f, 210f);
+                float barH = 6f;
+                float bx = (Screen.width - barW) * 0.5f;
+                float by = Screen.height * 0.56f;
+
+                GUI.color = new Color(0.05f, 0.05f, 0.05f, 0.72f);
+                GUI.DrawTexture(new Rect(bx - 2f, by - 2f, barW + 4f, barH + 4f), vhsGlitchTex);
+                GUI.color = Color.Lerp(new Color(0.95f, 0.78f, 0.35f, 0.92f), new Color(1f, 0.96f, 0.80f, 1f), prog);
+                GUI.DrawTexture(new Rect(bx, by, barW * prog, barH), vhsGlitchTex);
+            }
+
+            GUI.color = prevColor;
+            GUI.depth = prevDepth;
+        }
+
         // ─── CONSTRUCCIÓN DE VISUALES (PREFABS INTERCAMBIABLES O PROTOTIPO) ───
 
         private void BuildOrAttachVisuals()
@@ -821,6 +1091,7 @@ namespace Monsters.ElVelado
                 realFormRoot.transform.localPosition = Vector3.zero;
                 realFormRoot.transform.localRotation = Quaternion.identity;
                 realAnimator = realFormRoot.GetComponentInChildren<Animator>();
+                EnsureRealFormVisibleAndScaled(realFormRoot);
             }
             else
             {
@@ -832,6 +1103,51 @@ namespace Monsters.ElVelado
             camoRoots[CamouflageForm.Stump]      = AttachOrBuildCamo(camoStumpPrefab, CamouflageForm.Stump);
             camoRoots[CamouflageForm.Rock]       = AttachOrBuildCamo(camoRockPrefab, CamouflageForm.Rock);
             camoRoots[CamouflageForm.Vegetation] = AttachOrBuildCamo(camoBushPrefab, CamouflageForm.Vegetation);
+        }
+
+        private void EnsureRealFormVisibleAndScaled(GameObject root)
+        {
+            if (root == null) return;
+
+            // Garantizar que el SkinnedMeshRenderer de Mixamo nunca desaparezca por frustum culling
+            // y generar UVs de corteza si la malla importada aún no tuviera UVs.
+            // (La escala exacta a 2.80m ya viene aplicada en el prefab PF_ElVelado_Real; no reescalar dos veces).
+            SkinnedMeshRenderer[] smrs = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (SkinnedMeshRenderer smr in smrs)
+            {
+                if (smr == null || smr.sharedMesh == null) continue;
+                smr.updateWhenOffscreen = true;
+
+                Mesh m = smr.sharedMesh;
+                if (m.isReadable && (m.uv == null || m.uv.Length != m.vertexCount))
+                {
+                    Mesh clone = Instantiate(m);
+                    ApplyCylindricalBarkUVs(clone);
+                    smr.sharedMesh = clone;
+                }
+            }
+        }
+
+        private static void ApplyCylindricalBarkUVs(Mesh mesh)
+        {
+            if (mesh == null || !mesh.isReadable) return;
+            Vector3[] verts = mesh.vertices;
+            if (verts == null || verts.Length == 0) return;
+
+            Bounds b = mesh.bounds;
+            bool zUp = b.size.z > b.size.y * 1.15f;
+            float h = Mathf.Max(0.0001f, zUp ? b.size.z : b.size.y);
+            Vector2[] uvs = new Vector2[verts.Length];
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 v = verts[i] - b.center;
+                float angle = zUp ? Mathf.Atan2(v.x, v.y) : Mathf.Atan2(v.x, v.z);
+                float u = (angle / (2f * Mathf.PI) + 0.5f) * 2.5f;
+                float vCoord = (((zUp ? verts[i].z : verts[i].y) - (zUp ? b.min.z : b.min.y)) / h) * 3.0f;
+                uvs[i] = new Vector2(u, vCoord);
+            }
+            mesh.uv = uvs;
+            mesh.RecalculateTangents();
         }
 
         private GameObject AttachOrBuildCamo(GameObject prefab, CamouflageForm form)

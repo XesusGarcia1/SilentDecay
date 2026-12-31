@@ -35,6 +35,9 @@ namespace SilentDecay.Forest
         public GameObject[] rockPrefabs;
         public GameObject[] bushPrefabs;
         public GameObject exitGatePrefab;
+        public GameObject lanternPropPrefab;
+        public GameObject signpostPropPrefab;
+        public GameObject batteryPrefab;
         public Texture2D barkTextureOverride;
 
         [Header("Referencias de Escena (Se crean automáticamente si se dejan vacías)")]
@@ -42,8 +45,8 @@ namespace SilentDecay.Forest
         public ElVeladoAIController elVelado;
 
         [Header("Atmósfera y Niebla Nocturna")]
-        public Color nightFogColor = new Color(0.03f, 0.04f, 0.038f, 1f);
-        public float fogDensity = 0.068f;
+        public Color nightFogColor = new Color(0.032f, 0.044f, 0.052f, 1f);
+        public float fogDensity = 0.056f;
         public AudioClip ambientWindClip;
         public AudioClip loopShiftClip;
         public AudioClip exitSuccessClip;
@@ -57,9 +60,11 @@ namespace SilentDecay.Forest
         private GameObject exitGateInstance;
         private Transform exitInteractPoint;
         private int currentCorrectBranch = 1;
+        private ForestTrailBranch.TrailClueType currentClueType = ForestTrailBranch.TrailClueType.RibbonPost;
         private bool isTransitioningLoop = false;
         private float loopBlinkAlpha = 0f;
         private float exitHoldTimer = 0f;
+        private bool loreNote2Spawned = false;
 
         // Estado de victoria
         private bool victoryTriggered = false;
@@ -78,6 +83,7 @@ namespace SilentDecay.Forest
         private Material groundMat;
         private Material pathMat;
         private Material trunkMat;
+        private Material metalDarkMat;
         private Material foliageMat;
         private Material rockMat;
         private Material exitGlowMat;
@@ -130,8 +136,16 @@ namespace SilentDecay.Forest
 
             float gamma = PlayerPrefs.GetFloat("GammaLevel", 1.0f);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.08f * gamma, 0.095f * gamma, 0.09f * gamma);
-            RenderSettings.ambientIntensity = Mathf.Clamp(gamma * 0.75f, 0.45f, 1.5f);
+            RenderSettings.ambientLight = new Color(0.11f * gamma, 0.135f * gamma, 0.155f * gamma);
+            RenderSettings.ambientIntensity = Mathf.Clamp(gamma * 0.90f, 0.55f, 1.6f);
+
+            // Asegurar luz de luna azul-plata suave para destacar relieve del terreno y árboles
+            Light moon = FindFirstObjectByType<Light>();
+            if (moon != null && moon.type == LightType.Directional)
+            {
+                moon.color = new Color(0.58f, 0.70f, 0.86f);
+                moon.intensity = Mathf.Max(moon.intensity, 0.36f);
+            }
 
             if (Camera.main != null)
             {
@@ -159,13 +173,18 @@ namespace SilentDecay.Forest
             if (pathMat.HasProperty("_Smoothness")) pathMat.SetFloat("_Smoothness", 0.10f);
 
             trunkMat = new Material(urpLit);
-            trunkMat.color = new Color(0.32f, 0.28f, 0.22f);
+            trunkMat.color = new Color(0.34f, 0.30f, 0.24f);
             if (barkTextureOverride != null)
             {
                 if (trunkMat.HasProperty("_BaseMap")) trunkMat.SetTexture("_BaseMap", barkTextureOverride);
                 else trunkMat.mainTexture = barkTextureOverride;
             }
             if (trunkMat.HasProperty("_Smoothness")) trunkMat.SetFloat("_Smoothness", 0.14f);
+
+            metalDarkMat = new Material(urpLit);
+            metalDarkMat.color = new Color(0.14f, 0.15f, 0.16f);
+            if (metalDarkMat.HasProperty("_Metallic")) metalDarkMat.SetFloat("_Metallic", 0.65f);
+            if (metalDarkMat.HasProperty("_Smoothness")) metalDarkMat.SetFloat("_Smoothness", 0.35f);
 
             foliageMat = new Material(urpLit);
             foliageMat.color = new Color(0.055f, 0.095f, 0.055f);
@@ -218,33 +237,33 @@ namespace SilentDecay.Forest
             GameObject arenaRoot = new GameObject("[Forest_Liminal_Arena]");
             arenaRoot.transform.position = Vector3.zero;
 
-            // 1. Suelo del claro y senderos (si no existe suelo físico bajo 0,0,0)
-            if (!Physics.Raycast(new Vector3(0f, 3f, 0f), Vector3.down, 6f))
-            {
-                GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                floor.name = "ForestFloor";
-                floor.transform.SetParent(arenaRoot.transform, false);
-                floor.transform.position = new Vector3(0f, -0.5f, 14f);
-                floor.transform.localScale = new Vector3(90f, 1f, 95f);
-                floor.GetComponent<Renderer>().sharedMaterial = groundMat;
-            }
+            // 1. Terreno 3D esculpido con colinas, camino orgánico de tierra/barro y Normal Map PBR
+            ForestEnvironmentBuilder.BuildSculptedTerrain(arenaRoot.transform);
 
-            // Punto de spawn al inicio del sendero (mirando hacia el cruce en +Z)
+            // 2. Pasto y helechos 3D reales agrupados en 1 Draw Call bordeando el camino y colinas
+            ForestEnvironmentBuilder.BuildBatchedForestGrass(arenaRoot.transform);
+
+            // Punto de spawn al inicio del camino forestal (con margen limpio sobre el MeshCollider)
             if (playerSpawnPoint == null)
             {
                 GameObject sp = new GameObject("Forest_PlayerSpawn");
                 sp.transform.SetParent(arenaRoot.transform, false);
-                sp.transform.position = new Vector3(0f, 0.1f, -6f);
+                float sy = ForestEnvironmentBuilder.SampleTerrainHeight(0f, -6.5f) + 0.45f;
+                sp.transform.position = new Vector3(0f, sy, -6.5f);
                 sp.transform.rotation = Quaternion.identity;
                 playerSpawnPoint = sp.transform;
             }
 
-            // Sendero de entrada al cruce
-            CreatePathStrip(arenaRoot.transform, new Vector3(0f, 0.02f, 2f), new Vector3(4.2f, 0.04f, 22f), Quaternion.identity);
+            // 3. Puesto del Guardabosques con farol cálido parpadeante (usa el modelo 3D real si está asignado)
+            Vector3 outpostTableNotePos;
+            ForestEnvironmentBuilder.BuildRangerOutpost(arenaRoot.transform, trunkMat, metalDarkMat, out outpostTableNotePos, lanternPropPrefab);
 
-            // 2. Construir los 3 senderos divergentes (Izquierda -42°, Centro 0°, Derecha +42°)
-            float[] branchAngles = new float[] { -42f, 0f, 42f };
-            Vector3 junctionOrigin = new Vector3(0f, 0f, 11f);
+            // 4. Cercas rústicas de madera bordeando tramos del camino forestal
+            ForestEnvironmentBuilder.BuildRoadsideFences(arenaRoot.transform, trunkMat);
+
+            // 5. Construir los 3 senderos divergentes (Izquierda -42°, Centro 0°, Derecha +42°) adaptados a la altura real
+            float[] branchAngles = ForestEnvironmentBuilder.BranchAngles;
+            Vector3 junctionOrigin = ForestEnvironmentBuilder.JunctionOrigin;
             branches.Clear();
             cachedAmbushPoints.Clear();
 
@@ -255,53 +274,111 @@ namespace SilentDecay.Forest
                 bObj.transform.position = junctionOrigin;
                 bObj.transform.rotation = Quaternion.Euler(0f, branchAngles[i], 0f);
 
-                // Tira visual del sendero de tierra
-                CreatePathStrip(bObj.transform, new Vector3(0f, 0.02f, 12.5f), new Vector3(3.8f, 0.04f, 25f), Quaternion.identity);
+                Vector3 signLocalRaw = new Vector3(i == 0 ? -2.4f : (i == 2 ? 2.4f : 2.3f), 0f, 5.4f);
+                Vector3 signWorld = bObj.transform.TransformPoint(signLocalRaw);
+                signLocalRaw.y = ForestEnvironmentBuilder.SampleTerrainHeight(signWorld.x, signWorld.z);
+
+                Vector3 trigLocalRaw = new Vector3(0f, 1.5f, 22.5f);
+                Vector3 trigWorld = bObj.transform.TransformPoint(trigLocalRaw);
+                trigLocalRaw.y = ForestEnvironmentBuilder.SampleTerrainHeight(trigWorld.x, trigWorld.z) + 1.5f;
+
+                Vector3 ambLocalRaw = new Vector3(i == 0 ? 3.0f : -3.0f, 0f, 12.5f);
+                Vector3 ambWorld = bObj.transform.TransformPoint(ambLocalRaw);
+                ambLocalRaw.y = ForestEnvironmentBuilder.SampleTerrainHeight(ambWorld.x, ambWorld.z);
 
                 ForestTrailBranch branch = bObj.AddComponent<ForestTrailBranch>();
                 branch.InitializeBranch(
                     index: i,
-                    signLocalPos: new Vector3(i == 0 ? -2.4f : (i == 2 ? 2.4f : 2.3f), 0f, 5.2f),
-                    triggerLocalPos: new Vector3(0f, 1.5f, 22.5f),
-                    ambushLocalPos: new Vector3(i == 0 ? 2.8f : -2.8f, 0f, 12.5f)
+                    signLocalPos: signLocalRaw,
+                    triggerLocalPos: trigLocalRaw,
+                    ambushLocalPos: ambLocalRaw,
+                    signpostPrefab: signpostPropPrefab,
+                    lanternPrefab: lanternPropPrefab
                 );
                 branches.Add(branch);
 
-                // Puntos de emboscada a lo largo de los costados de cada sendero
-                cachedAmbushPoints.Add(bObj.transform.TransformPoint(new Vector3(-3.6f, 0f, 8.5f)));
-                cachedAmbushPoints.Add(bObj.transform.TransformPoint(new Vector3( 3.6f, 0f, 14.5f)));
-                cachedAmbushPoints.Add(bObj.transform.TransformPoint(new Vector3(-3.2f, 0f, 18.0f)));
+                // Puntos de emboscada adaptados al relieve del terreno
+                AddGroundedAmbushPoint(bObj.transform.TransformPoint(new Vector3(-3.8f, 0f, 8.5f)));
+                AddGroundedAmbushPoint(bObj.transform.TransformPoint(new Vector3( 3.8f, 0f, 14.5f)));
+                AddGroundedAmbushPoint(bObj.transform.TransformPoint(new Vector3(-3.5f, 0f, 18.5f)));
             }
 
             // Puntos de emboscada alrededor del claro inicial (detrás y a los lados)
-            cachedAmbushPoints.Add(new Vector3(-7.5f, 0f, 2f));
-            cachedAmbushPoints.Add(new Vector3( 7.5f, 0f, 2f));
-            cachedAmbushPoints.Add(new Vector3(-8.0f, 0f, 9f));
-            cachedAmbushPoints.Add(new Vector3( 8.0f, 0f, 9f));
-            cachedAmbushPoints.Add(new Vector3(-5.5f, 0f, -11f));
-            cachedAmbushPoints.Add(new Vector3( 5.5f, 0f, -11f));
+            AddGroundedAmbushPoint(new Vector3(-7.5f, 0f, 2f));
+            AddGroundedAmbushPoint(new Vector3( 7.5f, 0f, 2f));
+            AddGroundedAmbushPoint(new Vector3(-8.0f, 0f, 9f));
+            AddGroundedAmbushPoint(new Vector3( 8.0f, 0f, 9f));
+            AddGroundedAmbushPoint(new Vector3(-5.5f, 0f, -11f));
+            AddGroundedAmbushPoint(new Vector3( 5.5f, 0f, -11f));
 
-            // 3. Perímetro denso de árboles, troncos, rocas y maleza (excluyendo las franjas caminables)
+            // 6. Perímetro denso de árboles reales, tocones, rocas y maleza sobre las colinas
             SpawnForestDecorations(arenaRoot.transform);
 
-            // 4. Portón de salida del bosque (oculto hasta completar todos los cruces)
+            // 7. Portón forestal de salida (oculto hasta completar todos los cruces)
             BuildExitGate(arenaRoot.transform);
 
-            // 5. Límites invisibles del perímetro para que el jugador no salga al vacío
+            // 8. Límites invisibles del perímetro
             BuildPerimeterWalls(arenaRoot.transform);
 
-            // 6. Esporas/polvo nocturno tenue flotando en el haz de la linterna
-            CreateMistParticles(arenaRoot.transform);
+            // 9. Niebla baja volumétrica en movimiento + motas redondas suaves (sin cuadros blancos)
+            ForestEnvironmentBuilder.BuildAtmosphericMist(arenaRoot.transform);
+
+            // 10. Nota de Lore #1 sobre la mesa iluminada del Refugio del Guardabosques
+            SpawnForestLoreNoteOnSurface(
+                arenaRoot.transform,
+                loreId: 41,
+                exactWorldPos: outpostTableNotePos,
+                titleKey: "forest_lore1_title",
+                bodyKey: "forest_lore1_body"
+            );
+        }
+
+        private void AddGroundedAmbushPoint(Vector3 pos)
+        {
+            pos.y = ForestEnvironmentBuilder.SampleTerrainHeight(pos.x, pos.z);
+            cachedAmbushPoints.Add(pos);
+        }
+
+        private void SpawnForestLoreNoteOnSurface(Transform parent, int loreId, Vector3 exactWorldPos, string titleKey, string bodyKey)
+        {
+            GameObject noteObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            noteObj.name = $"ForestLoreNote_{loreId}";
+            if (parent != null) noteObj.transform.SetParent(parent, false);
+            noteObj.transform.position = exactWorldPos;
+            noteObj.transform.rotation = Quaternion.Euler(0f, Random.Range(-18f, 18f), 0f);
+            noteObj.transform.localScale = new Vector3(0.32f, 0.015f, 0.42f);
+
+            LoreNoteItem lore = noteObj.AddComponent<LoreNoteItem>();
+            lore.loreId = loreId;
+            lore.noteTitle = Loc.Get(titleKey);
+            lore.noteBody = Loc.Get(bodyKey);
+            lore.interactDistance = 4.2f;
+        }
+
+        private void SpawnForestLoreNote(Transform parent, int loreId, Vector3 worldPos, string titleKey, string bodyKey)
+        {
+            float groundY = ForestEnvironmentBuilder.SampleTerrainHeight(worldPos.x, worldPos.z);
+
+            GameObject pedestal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pedestal.name = $"ForestLorePedestal_{loreId}";
+            if (parent != null) pedestal.transform.SetParent(parent, false);
+            pedestal.transform.position = new Vector3(worldPos.x, groundY + 0.36f, worldPos.z);
+            pedestal.transform.localScale = new Vector3(0.55f, 0.42f, 0.55f);
+            Renderer pRend = pedestal.GetComponent<Renderer>();
+            if (pRend != null && trunkMat != null) pRend.sharedMaterial = trunkMat;
+
+            SpawnForestLoreNoteOnSurface(parent, loreId, new Vector3(worldPos.x, groundY + 0.80f, worldPos.z), titleKey, bodyKey);
         }
 
         private void BuildPerimeterWalls(Transform parent)
         {
             GameObject walls = new GameObject("PerimeterBounds");
             walls.transform.SetParent(parent, false);
-            CreateInvisibleWall(walls.transform, "Wall_Back",  new Vector3(0f, 4f, -15f), new Vector3(72f, 8f, 2f));
-            CreateInvisibleWall(walls.transform, "Wall_Front", new Vector3(0f, 4f,  42f), new Vector3(72f, 8f, 2f));
-            CreateInvisibleWall(walls.transform, "Wall_Left",  new Vector3(-34f, 4f, 14f), new Vector3(2f, 8f, 60f));
-            CreateInvisibleWall(walls.transform, "Wall_Right", new Vector3( 34f, 4f, 14f), new Vector3(2f, 8f, 60f));
+            // Muros invisibles gruesos (6m) y altos (30m) dentro del terreno esculpido para evitar atravesar límites corriendo
+            CreateInvisibleWall(walls.transform, "Wall_Back",  new Vector3(0f, 10f, -14.5f), new Vector3(72f, 30f, 6f));
+            CreateInvisibleWall(walls.transform, "Wall_Front", new Vector3(0f, 10f,  35.5f), new Vector3(72f, 30f, 6f));
+            CreateInvisibleWall(walls.transform, "Wall_Left",  new Vector3(-31f, 10f, 11f),  new Vector3(6f, 30f, 58f));
+            CreateInvisibleWall(walls.transform, "Wall_Right", new Vector3( 31f, 10f, 11f),  new Vector3(6f, 30f, 58f));
         }
 
         private static void CreateInvisibleWall(Transform parent, string name, Vector3 pos, Vector3 size)
@@ -364,22 +441,28 @@ namespace SilentDecay.Forest
             GameObject decorRoot = new GameObject("ForestProps");
             decorRoot.transform.SetParent(parent, false);
 
-            // Generar anillo denso de árboles y props alrededor del claro y entre los 3 senderos
+            // Generar anillo denso de árboles y props reales asentados sobre la altura real del terreno
             List<Vector3> placedPositions = new List<Vector3>();
             int spawned = 0;
-            for (int attempt = 0; attempt < 340 && spawned < 78; attempt++)
+            for (int attempt = 0; attempt < 420 && spawned < 96; attempt++)
             {
-                float x = Random.Range(-30f, 30f);
-                float z = Random.Range(-16f, 40f);
-                Vector3 candidate = new Vector3(x, 0f, z);
+                float x = Random.Range(-34f, 34f);
+                float z = Random.Range(-15f, 41f);
 
-                if (IsInsideWalkableTrail(candidate)) continue;
+                // Mantener los caminos y sus orillas 100% despejados para correr sin atorarse
+                if (ForestEnvironmentBuilder.SampleTrailMask(x, z) > 0.03f) continue;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(-3.9f, -1.5f)) < 5.2f) continue;
+
+                float groundY = ForestEnvironmentBuilder.SampleTerrainHeight(x, z) - 0.15f;
+                Vector3 candidate = new Vector3(x, groundY, z);
 
                 // Evitar que los pinos/rocas reales se amontonen encima unos de otros
                 bool tooClose = false;
                 for (int j = 0; j < placedPositions.Count; j++)
                 {
-                    if ((placedPositions[j] - candidate).sqrMagnitude < 10.5f)
+                    float dx = placedPositions[j].x - candidate.x;
+                    float dz = placedPositions[j].z - candidate.z;
+                    if (dx * dx + dz * dz < 9.5f)
                     {
                         tooClose = true;
                         break;
@@ -456,20 +539,28 @@ namespace SilentDecay.Forest
                 float s = Random.Range(scaleMin, scaleMax);
                 inst.transform.localScale *= s;
 
-                if (ensureCollider && inst.GetComponentInChildren<Collider>() == null)
+                // Arbustos/maleza baja nunca deben trabar al jugador al correr
+                if (roll == 9)
                 {
+                    foreach (Collider c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                    return inst;
+                }
+
+                // Rocas y tocones: usar CapsuleCollider suave (o sin collider si son bajos) para resbalar alrededor sin atorarse en esquinas
+                if (ensureCollider)
+                {
+                    foreach (Collider c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
                     Renderer rend = inst.GetComponentInChildren<Renderer>();
-                    if (rend != null)
+                    if (rend != null && rend.bounds.size.y >= 1.05f)
                     {
-                        BoxCollider bc = inst.AddComponent<BoxCollider>();
+                        CapsuleCollider cap = inst.AddComponent<CapsuleCollider>();
                         Bounds b = rend.bounds;
-                        bc.center = inst.transform.InverseTransformPoint(b.center);
                         Vector3 lossy = inst.transform.lossyScale;
-                        bc.size = new Vector3(
-                            lossy.x > 0.001f ? b.size.x / lossy.x : b.size.x,
-                            lossy.y > 0.001f ? b.size.y / lossy.y : b.size.y,
-                            lossy.z > 0.001f ? b.size.z / lossy.z : b.size.z
-                        );
+                        float invX = lossy.x > 0.001f ? 1f / lossy.x : 1f;
+                        float invY = lossy.y > 0.001f ? 1f / lossy.y : 1f;
+                        cap.center = inst.transform.InverseTransformPoint(b.center);
+                        cap.radius = Mathf.Min(b.size.x, b.size.z) * 0.36f * invX;
+                        cap.height = b.size.y * invY;
                     }
                 }
                 return inst;
@@ -511,6 +602,7 @@ namespace SilentDecay.Forest
                 fallenLog.transform.localPosition = new Vector3(1.1f, 0.26f, 0.4f);
                 fallenLog.transform.localRotation = Quaternion.Euler(86f, Random.Range(0f, 180f), 0f);
                 fallenLog.transform.localScale = new Vector3(0.36f, 1.45f, 0.36f);
+                Destroy(fallenLog.GetComponent<Collider>()); // Evitar tropezones al escapar corriendo
                 fallenLog.GetComponent<Renderer>().sharedMaterial = trunkMat;
             }
             else if (roll == 7)
@@ -536,32 +628,34 @@ namespace SilentDecay.Forest
 
         private void BuildExitGate(Transform parent)
         {
-            Vector3 exitPos = new Vector3(0f, 0f, 31f);
+            Vector3 exitPos = new Vector3(0f, ForestEnvironmentBuilder.SampleTerrainHeight(0f, 31f), 31f);
             if (exitGatePrefab != null)
             {
                 exitGateInstance = Instantiate(exitGatePrefab, exitPos, Quaternion.identity, parent);
+                exitGateInstance.name = "Forest_ExitCheckpointGate_Real";
+
+                // Barrera física sólida para impedir atravesar el portón hacia el borde del mapa
+                if (exitGateInstance.GetComponentInChildren<Collider>() == null)
+                {
+                    BoxCollider gateCol = exitGateInstance.AddComponent<BoxCollider>();
+                    gateCol.center = new Vector3(0f, 2.0f, 0f);
+                    gateCol.size = new Vector3(4.2f, 4.0f, 0.9f);
+                }
+
+                // Baliza verde-ámbar sutil para localizar la salida entre la niebla al desbloquearse
+                GameObject lightObj = new GameObject("ExitGate_Beacon");
+                lightObj.transform.SetParent(exitGateInstance.transform, false);
+                lightObj.transform.localPosition = new Vector3(0f, 3.4f, -0.9f);
+                Light l = lightObj.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = new Color(0.50f, 0.95f, 0.58f);
+                l.range = 14f;
+                l.intensity = 2.4f;
+                l.shadows = LightShadows.None;
             }
             else
             {
-                exitGateInstance = new GameObject("Forest_ExitGate_Prototype");
-                exitGateInstance.transform.SetParent(parent, false);
-                exitGateInstance.transform.position = exitPos;
-
-                // Dos pilares de salida con arco y luz sutil de evacuación en la niebla
-                CreateGatePart(exitGateInstance.transform, new Vector3(-2.1f, 2.0f, 0f), new Vector3(0.45f, 4.0f, 0.45f), trunkMat);
-                CreateGatePart(exitGateInstance.transform, new Vector3( 2.1f, 2.0f, 0f), new Vector3(0.45f, 4.0f, 0.45f), trunkMat);
-                CreateGatePart(exitGateInstance.transform, new Vector3(0f, 3.9f, 0f), new Vector3(4.8f, 0.45f, 0.55f), trunkMat);
-                CreateGatePart(exitGateInstance.transform, new Vector3(0f, 3.55f, -0.25f), new Vector3(1.4f, 0.25f, 0.15f), exitGlowMat);
-
-                GameObject lightObj = new GameObject("ExitGate_Beacon");
-                lightObj.transform.SetParent(exitGateInstance.transform, false);
-                lightObj.transform.localPosition = new Vector3(0f, 3.2f, -0.6f);
-                Light l = lightObj.AddComponent<Light>();
-                l.type = LightType.Point;
-                l.color = new Color(0.55f, 0.92f, 0.62f);
-                l.range = 11f;
-                l.intensity = 1.6f;
-                l.shadows = LightShadows.None;
+                exitGateInstance = ForestEnvironmentBuilder.BuildExitCheckpointGate(parent, trunkMat, metalDarkMat, exitGlowMat);
             }
 
             exitInteractPoint = exitGateInstance.transform;
@@ -593,6 +687,12 @@ namespace SilentDecay.Forest
                     playerTransform = p.transform;
                     playerCC = p.GetComponentInChildren<CharacterController>();
                 }
+            }
+
+            if (playerCC != null)
+            {
+                // Subir ligeramente el stepOffset en el terreno natural del bosque para no atorarse con desniveles bajos
+                playerCC.stepOffset = Mathf.Max(playerCC.stepOffset, 0.45f);
             }
 
             if (playerTransform != null && playerSpawnPoint != null)
@@ -647,30 +747,47 @@ namespace SilentDecay.Forest
         {
             if (activeBatteryObj != null) return;
 
-            // Instanciar una batería de repuesto cerca del cruce para evitar quedarse sin linterna
-            Vector3 batPos = new Vector3(Random.value < 0.5f ? -2.2f : 2.2f, 0.25f, 3.5f);
-            GameObject bat = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            bat.name = "Forest_SpareBattery";
-            bat.transform.position = batPos;
-            bat.transform.localScale = new Vector3(0.14f, 0.18f, 0.14f);
-            Renderer r = bat.GetComponent<Renderer>();
-            if (r != null)
-            {
-                Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                Material m = new Material(sh);
-                m.color = new Color(0.85f, 0.62f, 0.15f);
-                if (m.HasProperty("_EmissionColor"))
-                {
-                    m.EnableKeyword("_EMISSION");
-                    m.SetColor("_EmissionColor", new Color(0.32f, 0.24f, 0.06f));
-                }
-                r.sharedMaterial = m;
-            }
-            Collider col = bat.GetComponent<Collider>();
-            if (col != null) col.isTrigger = true;
+            // Instanciar tu prefab real de batería (o respaldo discreto) apoyada sobre el terreno junto al camino
+            float bx = Random.value < 0.5f ? -2.4f : 2.4f;
+            float bz = 3.2f;
+            float by = ForestEnvironmentBuilder.SampleTerrainHeight(bx, bz);
+            Vector3 batPos = new Vector3(bx, by + 0.12f, bz);
 
-            BatteryItem item = bat.AddComponent<BatteryItem>();
-            item.interactDistance = 3.5f;
+            GameObject bat;
+            if (batteryPrefab != null)
+            {
+                bat = Instantiate(batteryPrefab, batPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                bat.name = "Forest_SpareBattery";
+                if (bat.GetComponentInChildren<BatteryItem>() == null)
+                {
+                    BatteryItem item = bat.AddComponent<BatteryItem>();
+                    item.interactDistance = 3.5f;
+                }
+            }
+            else
+            {
+                bat = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                bat.name = "Forest_SpareBattery";
+                bat.transform.position = batPos;
+                bat.transform.localScale = new Vector3(0.08f, 0.12f, 0.08f);
+                Renderer r = bat.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                    Material m = new Material(sh);
+                    m.color = new Color(0.75f, 0.56f, 0.18f);
+                    if (m.HasProperty("_EmissionColor"))
+                    {
+                        m.EnableKeyword("_EMISSION");
+                        m.SetColor("_EmissionColor", new Color(0.24f, 0.18f, 0.05f));
+                    }
+                    r.sharedMaterial = m;
+                }
+                Collider col = bat.GetComponent<Collider>();
+                if (col != null) col.isTrigger = true;
+                BatteryItem item = bat.AddComponent<BatteryItem>();
+                item.interactDistance = 3.5f;
+            }
             activeBatteryObj = bat;
         }
 
@@ -686,6 +803,19 @@ namespace SilentDecay.Forest
         {
             bool exitReady = IsExitUnlocked;
 
+            // Escalado progresivo de niebla, volumen del viento y tensión de El Velado
+            float progress = RequiredStages > 0 ? Mathf.Clamp01(CurrentStage / (float)RequiredStages) : 0f;
+            RenderSettings.fogDensity = Mathf.Lerp(fogDensity * 0.88f, fogDensity * 1.18f, progress);
+            if (ambientSource != null)
+            {
+                ambientSource.volume = Mathf.Lerp(0.36f, 0.56f, progress);
+                ambientSource.pitch  = Mathf.Lerp(0.95f, 1.08f, progress);
+            }
+            if (elVelado != null)
+            {
+                elVelado.SetTensionFactor(progress);
+            }
+
             if (exitGateInstance != null)
                 exitGateInstance.SetActive(exitReady);
 
@@ -694,7 +824,7 @@ namespace SilentDecay.Forest
                 // Tramo final: desactivar los triggers de los senderos para permitir llegar al portón en el centro
                 for (int i = 0; i < branches.Count; i++)
                 {
-                    branches[i].ConfigureForLoop(correct: i == 1, hideAllForExit: true);
+                    branches[i].ConfigureForLoop(correct: i == 1, hideAllForExit: true, clueType: currentClueType);
                 }
 
                 // Último acecho de El Velado observando desde el borde del camino
@@ -712,9 +842,12 @@ namespace SilentDecay.Forest
                 nextBranch = (nextBranch + Random.Range(1, 3)) % 3;
             currentCorrectBranch = nextBranch;
 
+            // Rotar tipo de señal del bosque por bucle (Poste/Cinta -> Farol -> Piedras)
+            currentClueType = (ForestTrailBranch.TrailClueType)(CurrentStage % 3);
+
             for (int i = 0; i < branches.Count; i++)
             {
-                branches[i].ConfigureForLoop(correct: i == currentCorrectBranch, hideAllForExit: false);
+                branches[i].ConfigureForLoop(correct: i == currentCorrectBranch, hideAllForExit: false, clueType: currentClueType);
             }
 
             // Sutil alteración liminal del bosque: rotar ligeramente árboles/props entre bucles
@@ -727,13 +860,36 @@ namespace SilentDecay.Forest
                 }
             }
 
-            // Posicionar a El Velado camuflado cerca de uno de los dos senderos TRAMPA
+            // Posicionar a El Velado:
+            // - Al inicio (Stage 0), aparece acechando en su forma real 3D de 2.8m entre la niebla al borde del claro
+            //   para dar un primer vistazo escalofriante; en los siguientes bucles se camufla cerca de un sendero TRAMPA.
             if (elVelado != null && branches.Count == 3)
             {
-                int trapBranch = (currentCorrectBranch + Random.Range(1, 3)) % 3;
-                Vector3 ambushPos = branches[trapBranch].GetAmbushWorldPosition();
-                ElVeladoAIController.CamouflageForm form = (ElVeladoAIController.CamouflageForm)Random.Range(0, 4);
-                elVelado.ResetForNewLoop(ambushPos, form, forceStalk: false);
+                if (isInitialStart)
+                {
+                    Vector3 firstSightPos = new Vector3(4.2f, ForestEnvironmentBuilder.SampleTerrainHeight(4.2f, 6.8f), 6.8f);
+                    elVelado.ResetForNewLoop(firstSightPos, ElVeladoAIController.CamouflageForm.Tree, forceStalk: true);
+                }
+                else
+                {
+                    int trapBranch = (currentCorrectBranch + Random.Range(1, 3)) % 3;
+                    Vector3 ambushPos = branches[trapBranch].GetAmbushWorldPosition();
+                    ElVeladoAIController.CamouflageForm form = (ElVeladoAIController.CamouflageForm)Random.Range(0, 4);
+                    elVelado.ResetForNewLoop(ambushPos, form, forceStalk: false);
+                }
+            }
+
+            // A mitad del bucle aparece la segunda nota de lore sobre el camuflaje de El Velado
+            if (!loreNote2Spawned && CurrentStage >= Mathf.Max(2, RequiredStages / 2))
+            {
+                loreNote2Spawned = true;
+                SpawnForestLoreNote(
+                    null,
+                    loreId: 42,
+                    worldPos: new Vector3(2.35f, 0f, 1.8f),
+                    titleKey: "forest_lore2_title",
+                    bodyKey: "forest_lore2_body"
+                );
             }
 
             // Cada 2 cruces ofrecer una batería de repuesto en el claro si no hay ninguna activa
@@ -816,7 +972,7 @@ namespace SilentDecay.Forest
             // Re-habilitar los senderos del bucle actual para que pueda escapar por el correcto tras sobrevivir
             for (int i = 0; i < branches.Count; i++)
             {
-                branches[i].ConfigureForLoop(correct: i == currentCorrectBranch, hideAllForExit: false);
+                branches[i].ConfigureForLoop(correct: i == currentCorrectBranch, hideAllForExit: false, clueType: currentClueType);
             }
 
             if (elVelado != null)
@@ -842,17 +998,55 @@ namespace SilentDecay.Forest
         {
             if (playerTransform == null || playerSpawnPoint == null) return;
 
+            Vector3 safePos = playerSpawnPoint.position;
+            float groundY = ForestEnvironmentBuilder.SampleTerrainHeight(safePos.x, safePos.z);
+            safePos.y = Mathf.Max(safePos.y, groundY + 0.45f);
+
             if (playerCC != null) playerCC.enabled = false;
-            playerTransform.position = playerSpawnPoint.position;
+            playerTransform.position = safePos;
             playerTransform.rotation = playerSpawnPoint.rotation;
             Physics.SyncTransforms();
             if (playerCC != null) playerCC.enabled = true;
+        }
+
+        private void LateUpdate()
+        {
+            // Protección continua anti-caída y anti-límites: si el jugador bajase del terreno o saliera de la arena,
+            // lo devuelve suavemente sobre la superficie real sin quedarse atrapado nunca.
+            if (playerTransform == null || victoryTriggered) return;
+
+            Vector3 p = playerTransform.position;
+            bool clampedXZ = false;
+            float clampedX = Mathf.Clamp(p.x, -27.5f, 27.5f);
+            float clampedZ = Mathf.Clamp(p.z, -11.2f, 32.2f);
+            if (!Mathf.Approximately(clampedX, p.x) || !Mathf.Approximately(clampedZ, p.z))
+            {
+                p.x = clampedX;
+                p.z = clampedZ;
+                clampedXZ = true;
+            }
+
+            float groundY = ForestEnvironmentBuilder.SampleTerrainHeight(p.x, p.z);
+            if (p.y < groundY - 0.35f || clampedXZ)
+            {
+                if (p.y < groundY - 0.35f) p.y = groundY + 0.30f;
+                if (playerCC != null) playerCC.enabled = false;
+                playerTransform.position = p;
+                Physics.SyncTransforms();
+                if (playerCC != null) playerCC.enabled = true;
+            }
         }
 
         // ─── INTERACCIÓN CON EL PORTÓN DE SALIDA ──────────────────────────────
 
         private void Update()
         {
+            // Red de seguridad anti-caída al vacío
+            if (playerTransform != null && playerTransform.position.y < -4f)
+            {
+                TeleportPlayerToSpawn();
+            }
+
             if (victoryTriggered || !IsExitUnlocked || exitInteractPoint == null || playerTransform == null)
                 return;
 

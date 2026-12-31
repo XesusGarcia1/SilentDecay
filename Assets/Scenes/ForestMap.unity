@@ -153,14 +153,18 @@ MonoBehaviour:
   - {fileID: 1743353957770956, guid: 4663d5cca4ed98548946e758cd5979e2, type: 3}
   - {fileID: 1214657917099862, guid: 78f6b68ad931a824c920d7b953612370, type: 3}
   - {fileID: 1743353957770956, guid: 82a6bf9ca38d9d443997ccec084ba669, type: 3}
-  stumpPrefabs: []
+  stumpPrefabs:
+  - {fileID: 2314534634574237802, guid: 1184491496bda4c4ca9ee010893b9dac, type: 3}
   rockPrefabs:
   - {fileID: 3830407899766927137, guid: c6fe0381847dcbd49882de385243245a, type: 3}
   - {fileID: 4781163376788596185, guid: 69b54264a2c33f9409434d043441552c, type: 3}
   - {fileID: 1870309750301438048, guid: 32f3a0c748d309c42b4aa860d4cc92aa, type: 3}
   bushPrefabs:
   - {fileID: 1364922359172550, guid: 1aaf3ef80841d9c4990a27fee328eb1c, type: 3}
-  exitGatePrefab: {fileID: 0}
+  exitGatePrefab: {fileID: 1966874998467298508, guid: 1a2a3f129b2282547abfbc55b89ad3c4, type: 3}
+  lanternPropPrefab: {fileID: 4160531652115432802, guid: bffffed2dc6ad424eac14accc52e372e, type: 3}
+  signpostPropPrefab: {fileID: 7217063307835436391, guid: ea77ba5bc1c63d64dbf0b603e1621d48, type: 3}
+  batteryPrefab: {fileID: 4345260387527865902, guid: c068565bb73971849adcb582ed997175, type: 3}
   barkTextureOverride: {fileID: 2800000, guid: 802f5539a44734bfcacbe5243d44edf1, type: 3}
   playerSpawnPoint: {fileID: 0}
   elVelado: {fileID: 2112691474}
@@ -547,9 +551,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   currentState: 0
   currentForm: 0
-  realFormPrefab: {fileID: 0}
+  realFormPrefab: {fileID: 5152454951597820614, guid: d7ac83aecad3b8a469f0b0da3f919c58, type: 3}
   camoTreePrefab: {fileID: 1743353957770956, guid: 82a6bf9ca38d9d443997ccec084ba669, type: 3}
-  camoStumpPrefab: {fileID: 0}
+  camoStumpPrefab: {fileID: 2314534634574237802, guid: 1184491496bda4c4ca9ee010893b9dac, type: 3}
   camoRockPrefab: {fileID: 3830407899766927137, guid: c6fe0381847dcbd49882de385243245a, type: 3}
   camoBushPrefab: {fileID: 1364922359172550, guid: 1aaf3ef80841d9c4990a27fee328eb1c, type: 3}
   barkSkinTexture: {fileID: 2800000, guid: 802f5539a44734bfcacbe5243d44edf1, type: 3}
@@ -565,6 +569,12 @@ MonoBehaviour:
   repositionInterval: 9
   stareTriggerSeconds: 2.4
   campTriggerSeconds: 16
+  flashStunHoldSeconds: 0.95
+  flashStunDuration: 3.2
+  flashStunCooldown: 7
+  flashStunRange: 17.5
+  flashStunBatteryCost: 6
+  stealthBreakDistance: 12
 --- !u!4 &2112691475
 Transform:
   m_ObjectHideFlags: 0
