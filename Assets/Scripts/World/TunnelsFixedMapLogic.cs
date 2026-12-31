@@ -166,6 +166,7 @@ public class TunnelsFixedMapLogic : MonoBehaviour
             {
                 fpc.MoveSpeed = playerMoveSpeed;
                 fpc.SprintSpeed = playerSprintSpeed;
+                fpc.ResetCameraRotation(spawnRot.eulerAngles.y);
             }
         }
     }
