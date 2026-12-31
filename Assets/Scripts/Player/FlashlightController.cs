@@ -7,7 +7,7 @@ public class FlashlightController : MonoBehaviour
     public KeyCode toggleKey = KeyCode.F; // Tecla para encender/apagar
 
     [Tooltip("Intensidad del haz principal de la linterna")]
-    public float lightIntensity = 70.0f;
+    public float lightIntensity = 40.0f;
 
     [Tooltip("Alcance en metros del haz principal")]
     public float lightRange = 150f;
@@ -16,7 +16,7 @@ public class FlashlightController : MonoBehaviour
     public float spotAngle = 70f;
 
     [Tooltip("Intensidad de la luz de relleno para paredes cercanas")]
-    public float fillLightIntensity = 1.8f;
+    public float fillLightIntensity = 1.0f;
 
     [Tooltip("Intensidad de la adaptación visual nocturna (ojos)")]
     public float ambientEyesIntensity = 0.85f;
@@ -44,13 +44,24 @@ public class FlashlightController : MonoBehaviour
     public bool useBattery = true;      // Consume batería?
     public float maxBattery = 100f;
     public float currentBattery;
-    public float drainRate = 0.035f;     // Consumo super optimizado (~45 minutos reales por bateria)
+    public float drainRate = 0.28f;     // Referencia base (se calibra automáticamente según dificultad)
+
+    [Header("Consumo por Dificultad (%/segundo)")]
+    public float easyDrainRate = 0.16f;   // ~10 min continuos
+    public float normalDrainRate = 0.28f; // ~6 min continuos
+    public float hardDrainRate = 0.42f;   // ~4 min continuos
+
+    [Header("Anti-Deslumbramiento en Paredes Cercanas")]
+    public float wallDimDistance = 3.8f;
+    public float wallMinIntensityFactor = 0.16f;
 
     [HideInInspector] public bool isGlitchedByMonster = false;
     private float monsterGlitchTimer = 0f;
     private float monsterGlitchInterval = 0f;
     private PlayerSanity playerSanity;   // Referencia a la cordura del jugador
     private float baseIntensity;         // Brillo base de la linterna
+    private float baseFillIntensity;     // Brillo base de la luz de relleno
+    private float currentWallDimFactor = 1f;
     private Light fillLight;             // Foco secundario (Point Light) para rellenar de luz las paredes cercanas al jugador
 
     private void Start()
@@ -67,6 +78,12 @@ public class FlashlightController : MonoBehaviour
         {
             clickSound = Resources.Load<AudioClip>("Audio/Compartido/Linterna_Click");
         }
+
+        // Limitar picos antiguos serializados en prefabs (ej. 70 -> 42) para evitar paredes cegadoras
+        lightIntensity = Mathf.Clamp(lightIntensity, 12f, 42f);
+        fillLightIntensity = Mathf.Clamp(fillLightIntensity, 0.4f, 1.15f);
+        baseIntensity = lightIntensity;
+        baseFillIntensity = fillLightIntensity;
 
         // Si no se asignó luz en el Inspector, la creamos dinámicamente
         if (flashlightLight == null)
@@ -94,7 +111,7 @@ public class FlashlightController : MonoBehaviour
                 fillObj.transform.SetParent(flashlightLight.transform, false);
                 fillLight = fillObj.AddComponent<Light>();
                 fillLight.type = LightType.Point;
-                fillLight.range = 8f;
+                fillLight.range = 7.5f;
                 fillLight.intensity = fillLightIntensity;
                 fillLight.color = new Color(0.92f, 0.97f, 1f);
                 fillLight.shadows = LightShadows.None;
@@ -104,7 +121,8 @@ public class FlashlightController : MonoBehaviour
 
         if (flashlightLight != null)
         {
-            baseIntensity = flashlightLight.intensity;
+            baseIntensity = Mathf.Clamp(flashlightLight.intensity, 12f, 42f);
+            flashlightLight.intensity = baseIntensity;
         }
 
         // Evitar que el cuerpo o cápsula del jugador proyecte sombras que bloqueen la linterna
@@ -154,28 +172,25 @@ public class FlashlightController : MonoBehaviour
             ToggleFlashlight();
         }
 
-        // Control de consumo de batera
+        // Control de consumo de batería calibrado por dificultad (ignora valores antiguos de 0.8 del prefab)
+        float batteryBrightnessFactor = 1f;
         if (useBattery && flashlightLight != null && flashlightLight.enabled)
         {
-            float activeDrainRate = drainRate;
+            float activeDrainRate = GetDifficultyDrainRate();
 
             if (isTunnelsLevel)
             {
-                // En los túneles el consumo es mucho más lento (~20 minutos de batería continua)
-                activeDrainRate = drainRate * 0.08f;
+                // En los túneles el consumo es mucho más lento (~30 minutos de batería continua)
+                activeDrainRate *= 0.22f;
             }
 
             float batteryPercent = (currentBattery / maxBattery) * 100f;
 
-            // MODO AHORRO DE ENERGÍA (< 20% de Batería): La batería se descarga 60% más lento y la intensidad baja a tenue
+            // MODO AHORRO DE ENERGÍA (< 20% de Batería): La batería se descarga 55% más lento y la intensidad baja a tenue
             if (batteryPercent < 20f && batteryPercent > 0f)
             {
-                activeDrainRate *= 0.40f; // Descarga 60% más lenta
-                float energySaverIntensity = baseIntensity * (0.40f + (batteryPercent / 20f) * 0.30f); // 40% a 70% de brillo
-                if (flashlightLight.intensity > energySaverIntensity && !isGlitchedByMonster)
-                {
-                    flashlightLight.intensity = Mathf.Lerp(flashlightLight.intensity, energySaverIntensity, Time.deltaTime * 3f);
-                }
+                activeDrainRate *= 0.45f;
+                batteryBrightnessFactor = 0.40f + (batteryPercent / 20f) * 0.30f; // 40% a 70% de brillo
             }
 
             currentBattery -= activeDrainRate * Time.deltaTime;
@@ -186,15 +201,7 @@ public class FlashlightController : MonoBehaviour
                 if (isTunnelsLevel)
                 {
                     // En los túneles la linterna NO se apaga, se queda fija en modo tenue de emergencia (30% de brillo)
-                    float dimIntensity = baseIntensity * 0.3f;
-                    if (flashlightLight.intensity > dimIntensity)
-                    {
-                        flashlightLight.intensity = dimIntensity;
-                    }
-                    if (fillLight != null && fillLight.intensity > 0.5f)
-                    {
-                        fillLight.intensity = 0.5f;
-                    }
+                    batteryBrightnessFactor = 0.30f;
                 }
                 else
                 {
@@ -202,14 +209,18 @@ public class FlashlightController : MonoBehaviour
                     flashlightLight.enabled = false;
                     if (fillLight != null) fillLight.enabled = false;
                     PlayClickSound();
-                    Debug.Log("Flashlight: Linterna agotada sin batera.");
+                    Debug.Log("Flashlight: Linterna agotada sin batería.");
                 }
             }
         }
 
-        // Simular parpadeos e inestabilidad si la cordura es baja (< 45%) o por la cercanía del monstruo
+        // Auto-exposición suave ante paredes cercanas (evita que la pantalla se ponga blanca a corta distancia)
         if (flashlightLight != null && flashlightLight.enabled)
         {
+            UpdateCloseWallAutoExposure();
+            float effectiveBase = baseIntensity * batteryBrightnessFactor * currentWallDimFactor;
+            float effectiveFill = baseFillIntensity * batteryBrightnessFactor * Mathf.Lerp(0.32f, 1f, currentWallDimFactor);
+
             if (isGlitchedByMonster)
             {
                 // Parpadeo electromagnético escalonado modulando intensidad (evita tirones de sombras URP por cuadro)
@@ -219,10 +230,10 @@ public class FlashlightController : MonoBehaviour
                     monsterGlitchTimer = 0f;
                     monsterGlitchInterval = Random.Range(0.05f, 0.13f);
                     bool flickerOff = Random.value < 0.65f;
-                    flashlightLight.intensity = flickerOff ? 0f : Random.Range(baseIntensity * 0.55f, baseIntensity * 1.35f);
+                    flashlightLight.intensity = flickerOff ? 0f : Random.Range(effectiveBase * 0.55f, effectiveBase * 1.25f);
                     if (fillLight != null)
                     {
-                        fillLight.intensity = flickerOff ? 0f : 1.8f;
+                        fillLight.intensity = flickerOff ? 0f : effectiveFill;
                     }
                 }
             }
@@ -231,28 +242,50 @@ public class FlashlightController : MonoBehaviour
                 // La gravedad de la falla escala con el nivel de miedo
                 float severity = Mathf.InverseLerp(45f, 0f, playerSanity.sanity); // 0 a 1
                 
-                if (Random.value < severity * 0.25f) // Probabilidad basada en el pnico
+                if (Random.value < severity * 0.25f) // Probabilidad basada en el pánico
                 {
-                    // Apagar momentneamente o atenuar la linterna
-                    flashlightLight.intensity = Random.Range(0.05f, baseIntensity * 0.3f);
-                    if (fillLight != null) fillLight.intensity = Random.Range(0.02f, 0.5f);
+                    flashlightLight.intensity = Random.Range(0.05f, effectiveBase * 0.3f);
+                    if (fillLight != null) fillLight.intensity = Random.Range(0.02f, effectiveFill * 0.35f);
                 }
                 else
                 {
-                    flashlightLight.intensity = baseIntensity;
-                    if (fillLight != null) fillLight.intensity = 1.8f;
+                    flashlightLight.intensity = effectiveBase;
+                    if (fillLight != null) fillLight.intensity = effectiveFill;
                 }
             }
-            else if (flashlightLight.intensity != baseIntensity)
+            else
             {
-                // Restaurar intensidad si la cordura es normal (solo si la batería > 0 o no es nivel de túneles)
-                if (currentBattery > 0f || !isTunnelsLevel)
-                {
-                    flashlightLight.intensity = baseIntensity;
-                    if (fillLight != null) fillLight.intensity = 1.8f;
-                }
+                flashlightLight.intensity = effectiveBase;
+                if (fillLight != null) fillLight.intensity = effectiveFill;
             }
         }
+    }
+
+    private float GetDifficultyDrainRate()
+    {
+        string diff = PlayerPrefs.GetString("SelectedDifficulty", "NORMAL").ToUpperInvariant();
+        if (diff == "FACIL" || diff == "EASY") return easyDrainRate;
+        if (diff == "DIFICIL" || diff == "HARD") return hardDrainRate;
+        return normalDrainRate;
+    }
+
+    private void UpdateCloseWallAutoExposure()
+    {
+        float targetDim = 1f;
+        if (flashlightLight != null && wallDimDistance > 0.5f)
+        {
+            Vector3 origin = flashlightLight.transform.position;
+            Vector3 dir = flashlightLight.transform.forward;
+            int mask = ~(1 << 8); // Ignorar la capa del jugador (Layer 8)
+            RaycastHit hit;
+            if (Physics.SphereCast(origin, 0.16f, dir, out hit, wallDimDistance, mask, QueryTriggerInteraction.Ignore))
+            {
+                float t = Mathf.Clamp01((hit.distance - 0.35f) / (wallDimDistance - 0.35f));
+                // Curva cuadrática para compensar la ley de inverso cuadrado 1/d^2 de URP
+                targetDim = Mathf.Lerp(wallMinIntensityFactor, 1f, t * t);
+            }
+        }
+        currentWallDimFactor = Mathf.Lerp(currentWallDimFactor, targetDim, Time.deltaTime * 10f);
     }
 
     public void ToggleFlashlight()

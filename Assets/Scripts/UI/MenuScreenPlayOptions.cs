@@ -98,6 +98,12 @@ public class MenuScreenPlayOptions : MonoBehaviour
         {
             ctx.PlayClickSound();
             Time.timeScale = 1f;
+            PlayerPrefs.SetString("SelectedDifficulty", DiffString());
+            PlayerPrefs.SetString("SelectedCharacter",  selectedCharacterIndex == 0 ? "Male" : "Female");
+            PlayerPrefs.SetFloat("MouseSensitivity",    ctx.mouseSensitivity);
+            PlayerPrefs.SetFloat("MasterVolume",        ctx.masterVolume);
+            PlayerPrefs.SetFloat("CamcorderAccumulatedTime", 0f);
+            PlayerPrefs.Save();
             MainMenuManager.startedFromMenu = true;
             SceneLoader.LoadScene("TutorialScene");
         }

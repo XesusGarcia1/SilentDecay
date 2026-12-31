@@ -196,7 +196,9 @@ public class IndustrialDepotGameLogic : MonoBehaviour
             if (player != null)
             {
                 Vector3 spawnPos = pointStartRespawn.position;
-                Quaternion spawnRot = pointStartRespawn.rotation;
+                float targetYaw = ComputeDepotSpawnYaw(spawnPos, pointStartRespawn.eulerAngles.y);
+                Quaternion spawnRot = Quaternion.Euler(0f, targetYaw, 0f);
+                pointStartRespawn.rotation = spawnRot;
 
                 // Raycast de seguridad: asentar exactamente sobre el suelo físico (evita caer al vacío en builds compilados)
                 RaycastHit hit;
@@ -205,7 +207,7 @@ public class IndustrialDepotGameLogic : MonoBehaviour
                     spawnPos.y = hit.point.y + 0.05f;
                 }
 
-                // 3. Registrar el punto en el GameManager y mover al jugador allí
+                // 3. Registrar el punto y orientación en el GameManager (se usa tanto al iniciar como al reaparecer tras morir)
                 if (GameManager.Instance != null)
                 {
                     GameManager.Instance.RegistrarSpawnJugador(spawnPos, spawnRot);
@@ -223,13 +225,74 @@ public class IndustrialDepotGameLogic : MonoBehaviour
                     Physics.SyncTransforms();
                     
                     if (cc != null) cc.enabled = true;
+
+                    var fpc = player.GetComponentInChildren<StarterAssets.FirstPersonController>(true);
+                    if (fpc != null) fpc.ResetCameraRotation(targetYaw);
                 }
-                Debug.Log($"[IndustrialDepotGameLogic]: Jugador ubicado correctamente en spawn: {spawnPos}.");
+                Debug.Log($"[IndustrialDepotGameLogic]: Jugador ubicado correctamente en spawn: {spawnPos}, yaw={targetYaw:F1}°.");
             }
         }
         else
         {
             Debug.LogWarning("[IndustrialDepotGameLogic]: No se encontró ningún objeto llamado 'PointStarRespawn' en la escena.");
         }
+    }
+
+    /// <summary>
+    /// Orienta el spawn y respawn del Depósito hacia la puerta metálica iluminada / mapa guía del cuarto inicial
+    /// en lugar de mirar hacia la pared/tubo lateral.
+    /// </summary>
+    private static float ComputeDepotSpawnYaw(Vector3 spawnPos, float rawYaw)
+    {
+        // 1. Prioridad: puerta principal del cuarto inicial (ProceduralDoorInteract u OpenDoor cercana)
+        Transform nearestDoor = null;
+        float bestDist = 14.0f;
+
+        foreach (var d in FindObjectsByType<ProceduralDoorInteract>(FindObjectsSortMode.None))
+        {
+            if (d == null) continue;
+            Vector3 diff = d.transform.position - spawnPos;
+            diff.y = 0f;
+            float dist = diff.magnitude;
+            if (dist > 1.2f && dist < bestDist)
+            {
+                bestDist = dist;
+                nearestDoor = d.transform;
+            }
+        }
+
+        foreach (var d in FindObjectsByType<OpenDoor>(FindObjectsSortMode.None))
+        {
+            if (d == null) continue;
+            Vector3 diff = d.transform.position - spawnPos;
+            diff.y = 0f;
+            float dist = diff.magnitude;
+            if (dist > 1.2f && dist < bestDist)
+            {
+                bestDist = dist;
+                nearestDoor = d.transform;
+            }
+        }
+
+        if (nearestDoor != null)
+        {
+            Vector3 dir = nearestDoor.position - spawnPos;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.01f)
+                return Quaternion.LookRotation(dir).eulerAngles.y;
+        }
+
+        // 2. Segunda opción: mirar hacia el mapa guía en el suelo si ya existe en escena
+        GuieMapItem mapItem = FindFirstObjectByType<GuieMapItem>();
+        if (mapItem != null)
+        {
+            Vector3 dir = mapItem.transform.position - spawnPos;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.1f && dir.magnitude < 8f)
+                return Quaternion.LookRotation(dir).eulerAngles.y;
+        }
+
+        // 3. Respaldo: girar 90° a la izquierda respecto al tubo lateral
+        return Mathf.Repeat(rawYaw - 90f, 360f);
     }
 }

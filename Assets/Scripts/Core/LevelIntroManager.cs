@@ -71,7 +71,7 @@ public static class LevelIntroData
     {
         return "SISTEMA DE ARCHIVO DE ANOMALÍAS -- VHS-DECAY v0.98\n" +
                "====================================================\n" +
-               "CINTA RECUPERADA #04: HOSPITAL CENTRAL ABANDONADO\n" +
+               "CINTA RECUPERADA #01: HOSPITAL CENTRAL ABANDONADO\n" +
                "SUJETO: " + (character == "Female" ? "NORA HAYES (INVESTIGADORA AMBIENTAL)" : "ETHAN CROSS (INSPECTOR DE INFRAESTRUCTURA)") + "\n" +
                "====================================================";
     }

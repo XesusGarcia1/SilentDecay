@@ -46,7 +46,7 @@ public class CamcorderOverlay : MonoBehaviour
         // 3. DIBUJAR EL CONTADOR DE TIEMPO Y LA FECHA (Esquina inferior izquierda)
         DrawTimerAndDate();
 
-        // 4. DIBUJAR EL ESTADO DE BATERIA (Esquina inferior derecha)
+        // 4. DIBUJAR EL ESTADO DE BATERIA (Arriba a la izquierda junto a REC, 100% libre de botones táctiles)
         DrawBatteryIndicator();
     }
 
@@ -88,7 +88,7 @@ public class CamcorderOverlay : MonoBehaviour
         bool showDot = (int)(Time.time * 2f) % 2 == 0;
 
         float startX = 55f;
-        float startY = 55f;
+        float startY = 48f;
 
         if (showDot)
         {
@@ -141,9 +141,12 @@ public class CamcorderOverlay : MonoBehaviour
         style.normal.textColor = Color.white;
         style.alignment = TextAnchor.MiddleRight;
 
-        // Posicionado con margen perfecto entre el botón táctil de sprint y el marco L de la cámara
-        float startX = Screen.width - 152f;
-        float startY = Screen.height - 52f;
+        // Posicionado justo debajo de "● REC" (x = 55..140, y = 78..98):
+        // - Queda 100% libre del banner superior del Tutorial / Objetivos
+        // - Deja margen limpio encima del engranaje de Pausa (y = 115)
+        // - Deja toda la esquina inferior derecha libre para Sprint y Linterna en móviles
+        float startX = 55f;
+        float startY = 78f;
 
         // Obtener porcentaje de bateria
         float batPct = 1f;
@@ -160,14 +163,15 @@ public class CamcorderOverlay : MonoBehaviour
 
         int pctInt = Mathf.RoundToInt(batPct * 100f);
 
-        // Texto de porcentaje
+        // Alinear a la izquierda junto al borde de REC para no invadir el centro superior
+        style.alignment = TextAnchor.MiddleLeft;
         style.normal.textColor = Color.black;
-        GUI.Label(new Rect(startX + 1, startY + 1, 45, 20), pctInt + "%", style);
+        GUI.Label(new Rect(startX + 1, startY + 1, 48, 20), pctInt + "%", style);
         style.normal.textColor = Color.white;
-        GUI.Label(new Rect(startX, startY, 45, 20), pctInt + "%", style);
+        GUI.Label(new Rect(startX, startY, 48, 20), pctInt + "%", style);
 
-        // Contenedor de la bateria alineado con margen limpio antes de la esquina blanca del visor
-        Rect batBox = new Rect(Screen.width - 102f, startY + 2f, 28f, 14f);
+        // Contenedor de la batería justo a la derecha del porcentaje
+        Rect batBox = new Rect(startX + 46f, startY + 3f, 28f, 14f);
         Rect batTip = new Rect(batBox.x + batBox.width, batBox.y + 3f, 3f, 8f);
 
         // Dibujar borde de bateria y tip
