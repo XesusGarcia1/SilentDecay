@@ -261,12 +261,12 @@ public class MenuScreenLevelSelect : MonoBehaviour
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
 
-        GUILayout.Space(12);
+        GUILayout.Space(6);
 
         // Indicador de Paginación (● ○ ○ ○)
         DrawCarouselIndicators();
 
-        GUILayout.Space(12);
+        GUILayout.Space(8);
 
         // Botón Volver al Menú Principal
         string backBtn = GetLocalized("  ATRÁS", "  BACK", "  VOLTAR", "  НАЗАД");
@@ -513,8 +513,8 @@ public class MenuScreenLevelSelect : MonoBehaviour
         );
 
         GUILayout.BeginVertical();
-        GUILayout.Label(dots, dotStyle, GUILayout.Height(22));
-        GUILayout.Label(levelCounter, counterStyle, GUILayout.Height(18));
+        GUILayout.Label(dots, dotStyle, GUILayout.Height(26));
+        GUILayout.Label(levelCounter, counterStyle, GUILayout.Height(28));
         GUILayout.EndVertical();
 
         GUILayout.FlexibleSpace();

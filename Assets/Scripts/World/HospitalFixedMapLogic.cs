@@ -51,6 +51,7 @@ public partial class HospitalFixedMapLogic : MonoBehaviour
         yield return new WaitForSeconds(0.2f);
 
         SetupDoors();
+        OrientPlayerTowardOpenSpace(); // Asegurar que no empiece mirando una pared tras generar habitaciones/puertas
         ProcessGurneyItems();  // 1. Filtrar camillas (ESTRICTAMENTE 1 ítem por camilla para evitar papeles duplicados)
         SetupRandomElements(); // 2. Configurar clave del Director y activar EXACTAMENTE las 7 Notas del Código
         SetupHideBeds();
@@ -230,17 +231,22 @@ public partial class HospitalFixedMapLogic : MonoBehaviour
 
         if (playerObj != null)
         {
+            playerTransform = playerObj.transform;
             CharacterController cc = playerObj.GetComponentInChildren<CharacterController>(true);
-            
+            var fpc = playerObj.GetComponentInChildren<StarterAssets.FirstPersonController>(true);
+            float bestYaw = ComputeOpenSpawnYaw(pointStartRespawn.position, pointStartRespawn.eulerAngles.y);
+            Quaternion spawnRot = Quaternion.Euler(0f, bestYaw, 0f);
+
             // Método oficial de Unity para teletransportar un CharacterController sin romper físicas ni controles
             if (cc != null) cc.enabled = false;
 
             playerObj.transform.position = pointStartRespawn.position;
-            playerObj.transform.rotation = pointStartRespawn.rotation;
+            playerObj.transform.rotation = spawnRot;
 
             Physics.SyncTransforms();
 
             if (cc != null) cc.enabled = true;
+            if (fpc != null) fpc.ResetCameraRotation(bestYaw);
 
             // Asegurar que el componente HideUnderBed está presente y configurado en el jugador activo
             HideUnderBed hub = playerObj.GetComponent<HideUnderBed>();
@@ -252,11 +258,81 @@ public partial class HospitalFixedMapLogic : MonoBehaviour
 
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.RegistrarSpawnJugador(pointStartRespawn.position, pointStartRespawn.rotation);
+                GameManager.Instance.RegistrarSpawnJugador(pointStartRespawn.position, spawnRot);
             }
         }
 
         Time.timeScale = 1.0f;
+    }
+
+    private void OrientPlayerTowardOpenSpace()
+    {
+        if (playerTransform == null || pointStartRespawn == null) return;
+        float bestYaw = ComputeOpenSpawnYaw(pointStartRespawn.position, pointStartRespawn.eulerAngles.y);
+        Quaternion spawnRot = Quaternion.Euler(0f, bestYaw, 0f);
+        var fpc = playerTransform.GetComponentInChildren<StarterAssets.FirstPersonController>(true);
+        if (fpc != null)
+        {
+            fpc.ResetCameraRotation(bestYaw);
+        }
+        else
+        {
+            playerTransform.rotation = spawnRot;
+        }
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.RegistrarSpawnJugador(pointStartRespawn.position, spawnRot);
+        }
+    }
+
+    private static float ComputeOpenSpawnYaw(Vector3 spawnPos, float fallbackYaw)
+    {
+        Vector3 eyeOrigin = spawnPos + Vector3.up * 1.25f;
+        int wallMask = ~(1 << 8); // Ignorar capa del jugador
+
+        // 1. Si hay una puerta en el cuarto inicial con línea de visión limpia, mirar hacia la puerta
+        ProceduralDoorInteract[] doors = FindObjectsByType<ProceduralDoorInteract>(FindObjectsSortMode.None);
+        float nearestDoorDist = 9.0f;
+        Vector3 bestDoorDir = Vector3.zero;
+        foreach (var door in doors)
+        {
+            if (door == null) continue;
+            Vector3 toDoor = door.transform.position - spawnPos;
+            toDoor.y = 0f;
+            float d = toDoor.magnitude;
+            if (d > 1.0f && d < nearestDoorDist)
+            {
+                Vector3 dir = toDoor / d;
+                RaycastHit hit;
+                if (!Physics.Raycast(eyeOrigin, dir, out hit, d - 0.6f, wallMask, QueryTriggerInteraction.Ignore) ||
+                    hit.transform.IsChildOf(door.transform) || door.transform.IsChildOf(hit.transform))
+                {
+                    nearestDoorDist = d;
+                    bestDoorDir = dir;
+                }
+            }
+        }
+        if (bestDoorDir.sqrMagnitude > 0.01f)
+        {
+            return Quaternion.LookRotation(bestDoorDir).eulerAngles.y;
+        }
+
+        // 2. Respaldo: elegir la dirección con mayor espacio abierto antes de una pared
+        float bestYaw = fallbackYaw;
+        float bestClearance = -1f;
+        for (int i = 0; i < 12; i++)
+        {
+            float yaw = i * 30f;
+            Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            RaycastHit hit;
+            float dist = Physics.Raycast(eyeOrigin, dir, out hit, 14f, wallMask, QueryTriggerInteraction.Ignore) ? hit.distance : 14f;
+            if (dist > bestClearance)
+            {
+                bestClearance = dist;
+                bestYaw = yaw;
+            }
+        }
+        return bestYaw;
     }
 
     private bool IsTopLevelElement(Transform t, string[] keywords, string[] excludeKeywords)

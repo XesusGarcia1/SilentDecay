@@ -21,8 +21,7 @@ public class TutorialMapLogic : MonoBehaviour
     private void Awake()
     {
         Instance = this;
-        // Forzar siempre personaje Male para la escena del tutorial
-        PlayerPrefs.SetString("SelectedCharacter", "Male");
+        // No sobrescribir SelectedCharacter en PlayerPrefs para respetar la elección (Ethan/Nora) del jugador al volver al menú
     }
 
     private void Start()
@@ -177,14 +176,70 @@ public class TutorialMapLogic : MonoBehaviour
 
                 if (cc != null) cc.enabled = false;
 
+                float bestYaw = ComputeOpenSpawnYaw(pointStartRespawn.position, pointStartRespawn.eulerAngles.y);
+                Quaternion spawnRot = Quaternion.Euler(0f, bestYaw, 0f);
                 playerObj.transform.position = pointStartRespawn.position;
-                playerObj.transform.rotation = pointStartRespawn.rotation;
+                playerObj.transform.rotation = spawnRot;
+                Physics.SyncTransforms();
 
                 if (cc != null) cc.enabled = true;
 
-                if (fpc != null) fpc.ResetCameraRotation(pointStartRespawn.eulerAngles.y);
+                if (fpc != null) fpc.ResetCameraRotation(bestYaw);
             }
         }
+    }
+
+    /// <summary>
+    /// Orienta al jugador hacia la puerta más cercana o el espacio abierto más largo para evitar aparecer mirando una pared.
+    /// </summary>
+    private static float ComputeOpenSpawnYaw(Vector3 spawnPos, float fallbackYaw)
+    {
+        Vector3 eyeOrigin = spawnPos + Vector3.up * 1.25f;
+        int wallMask = ~(1 << 8); // Ignorar capa del jugador
+
+        // 1. Si hay una puerta en la habitación inicial visible sin pared de por medio, mirar hacia ella
+        ProceduralDoorInteract[] doors = FindObjectsByType<ProceduralDoorInteract>(FindObjectsSortMode.None);
+        float nearestDoorDist = 9.0f;
+        Vector3 bestDoorDir = Vector3.zero;
+        foreach (var door in doors)
+        {
+            if (door == null) continue;
+            Vector3 toDoor = door.transform.position - spawnPos;
+            toDoor.y = 0f;
+            float d = toDoor.magnitude;
+            if (d > 1.0f && d < nearestDoorDist)
+            {
+                Vector3 dir = toDoor / d;
+                RaycastHit hit;
+                if (!Physics.Raycast(eyeOrigin, dir, out hit, d - 0.6f, wallMask, QueryTriggerInteraction.Ignore) ||
+                    hit.transform.IsChildOf(door.transform) || door.transform.IsChildOf(hit.transform))
+                {
+                    nearestDoorDist = d;
+                    bestDoorDir = dir;
+                }
+            }
+        }
+        if (bestDoorDir.sqrMagnitude > 0.01f)
+        {
+            return Quaternion.LookRotation(bestDoorDir).eulerAngles.y;
+        }
+
+        // 2. Respaldo: elegir la dirección cardinal/diagonal con mayor distancia libre antes de una pared
+        float bestYaw = fallbackYaw;
+        float bestClearance = -1f;
+        for (int i = 0; i < 12; i++)
+        {
+            float yaw = i * 30f;
+            Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            RaycastHit hit;
+            float dist = Physics.Raycast(eyeOrigin, dir, out hit, 14f, wallMask, QueryTriggerInteraction.Ignore) ? hit.distance : 14f;
+            if (dist > bestClearance)
+            {
+                bestClearance = dist;
+                bestYaw = yaw;
+            }
+        }
+        return bestYaw;
     }
 
     private void FindTutorialElements()
@@ -734,7 +789,7 @@ public class TutorialMapLogic : MonoBehaviour
         }
 
         // Posicionar el recuadro informativo limpio en la franja superior (el cuaderno se ajusta debajo automáticamente)
-        float boxW = Mathf.Min(sWidth * 0.80f, 980f);
+        float boxW = Mathf.Min(sWidth * 0.62f, 860f);
         float boxH = Mathf.Clamp(sHeight * 0.135f, 76f, 125f);
         Rect rect = new Rect((sWidth - boxW) * 0.5f, 10f, boxW, boxH);
 
@@ -806,7 +861,7 @@ public class TutorialMapLogic : MonoBehaviour
         if (!string.IsNullOrEmpty(message))
         {
             // Ancho acotado al centro para no pisar el indicador REC (izquierda) ni Fusibles (derecha)
-            float boxW = Mathf.Min(sWidth * 0.62f, 820f);
+            float boxW = Mathf.Min(sWidth * 0.56f, 780f);
             float boxH = Mathf.Clamp(sHeight * 0.115f, 68f, 115f);
             Rect rect = new Rect((sWidth - boxW) * 0.5f, 20f, boxW, boxH);
 
