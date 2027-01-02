@@ -13,13 +13,17 @@ public class LoreNoteItem : MonoBehaviour
     public float interactDistance = 4.5f;
     [Tooltip("Multiplicador sutil de tamaño visual para facilitar distinguir la nota en la oscuridad")]
     public float visualScaleMultiplier = 1.30f;
+    [Tooltip("Si está activo (Nota #41 del Bosque), la nota no desaparece y se deteriora/corrompe en cada vuelta.")]
+    public bool persistAcrossForestLoops = false;
 
     private Transform player;
     private bool playerNear = false;
     private bool isReading = false;
+    private bool registeredInNotepad = false;
     public bool IsReading => isReading;
 
     private Texture2D paperReadingTex;
+    private Texture2D bloodOverlayTex;
     public static Texture2D globalPaperTexture;
     private GUIStyle contentStyle;
     private GUIStyle titleStyle;
@@ -30,6 +34,7 @@ public class LoreNoteItem : MonoBehaviour
 
     void Start()
     {
+        if (loreId == 41) persistAcrossForestLoops = true;
         FindPlayer();
 
         // 1. Aumentar ligeramente el tamaño y aplicar tinte envejecido con emisión cálida sutil
@@ -65,6 +70,7 @@ public class LoreNoteItem : MonoBehaviour
             }
         }
 
+        Texture2D fallbackPaperTex = null;
         loreRenderers = GetComponentsInChildren<Renderer>(true);
         foreach (Renderer rend in loreRenderers)
         {
@@ -72,12 +78,29 @@ public class LoreNoteItem : MonoBehaviour
             rend.enabled = true;
             if (rend.material != null)
             {
-                // Tinte pergamino envejecido + emisión cálida muy sutil para distinguirse en la oscuridad
-                rend.material.color = new Color(0.86f, 0.72f, 0.48f, 1.0f);
-                rend.material.EnableKeyword("_EMISSION");
-                if (rend.material.HasProperty("_EmissionColor"))
+                Material mat = rend.material;
+                bool hasTex = (mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap") != null) || mat.mainTexture != null;
+                if (!hasTex)
                 {
-                    rend.material.SetColor("_EmissionColor", new Color(0.36f, 0.22f, 0.08f));
+                    if (fallbackPaperTex == null)
+                        fallbackPaperTex = Resources.Load<Texture2D>("Texturas/UI/note_paper_blood");
+                    if (fallbackPaperTex != null)
+                    {
+                        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", fallbackPaperTex);
+                        mat.mainTexture = fallbackPaperTex;
+                        hasTex = true;
+                    }
+                }
+
+                // Tinte pergamino envejecido + emisión suave (sin lavar el dibujo/manchas si tiene textura)
+                Color tint = hasTex ? new Color(0.95f, 0.90f, 0.80f, 1.0f) : new Color(0.86f, 0.72f, 0.48f, 1.0f);
+                mat.color = tint;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.12f);
+                mat.EnableKeyword("_EMISSION");
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.SetColor("_EmissionColor", hasTex ? new Color(0.11f, 0.08f, 0.04f) : new Color(0.36f, 0.22f, 0.08f));
                 }
             }
         }
@@ -125,16 +148,31 @@ public class LoreNoteItem : MonoBehaviour
         Vector3 eyePos = cam != null ? cam.transform.position : (player != null ? player.position + Vector3.up * 1.5f : Vector3.zero);
         float dist = Vector3.Distance(transform.position, eyePos);
 
-        // Pulso sutil de emisión cálida cuando el jugador está cerca (<= 9m)
+        // Pulso sutil de emisión cálida cuando el jugador está cerca (<= 9m) sin lavar la textura del papel
         if (loreRenderers != null && dist <= 9.0f)
         {
-            float pulse = 0.30f + 0.18f * (0.5f + 0.5f * Mathf.Sin(Time.time * 2.1f));
-            Color emitCol = new Color(pulse, pulse * 0.62f, pulse * 0.24f);
+            int stage = GetForestCorruptionStage();
+            float corr01 = Mathf.Clamp01(stage / 5f);
+            float pulse = 0.09f + 0.08f * (0.5f + 0.5f * Mathf.Sin(Time.time * 2.1f));
+            Color emitCol = Color.Lerp(
+                new Color(pulse, pulse * 0.72f, pulse * 0.36f),
+                new Color(pulse * 1.45f, pulse * 0.20f, pulse * 0.16f),
+                corr01
+            );
+            Color physTint = Color.Lerp(new Color(0.95f, 0.90f, 0.80f, 1f), new Color(0.56f, 0.34f, 0.30f, 1f), corr01);
             foreach (Renderer r in loreRenderers)
             {
-                if (r != null && r.material != null && r.material.HasProperty("_EmissionColor"))
+                if (r != null && r.material != null)
                 {
-                    r.material.SetColor("_EmissionColor", emitCol);
+                    if (stage > 0)
+                    {
+                        r.material.color = physTint;
+                        if (r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", physTint);
+                    }
+                    if (r.material.HasProperty("_EmissionColor"))
+                    {
+                        r.material.SetColor("_EmissionColor", emitCol);
+                    }
                 }
             }
         }
@@ -171,7 +209,7 @@ public class LoreNoteItem : MonoBehaviour
                     if (!isSelf && wallHit.normal.y < 0.7f)
                     {
                         string hn = wallHit.collider.name.ToLower();
-                        if (hn.Contains("wall") || hn.Contains("pared") || hn.Contains("door") || hn.Contains("puerta") || hn.Contains("pillar"))
+                        if (hn.Contains("wall") || hn.Contains("pared") || hn.Contains("door") || hn.Contains("puerta") || hn.Contains("pillar") || hn.Contains("outpost"))
                         {
                             isHitDirectly = false;
                         }
@@ -238,18 +276,13 @@ public class LoreNoteItem : MonoBehaviour
         // Desactivar controles de movimiento del jugador
         SetPlayerControlsActive(false);
 
-        // Registrar la nota recogida en NotepadUIManager con textos traducidos
-        string finalTitle = noteTitle;
-        string finalBody = noteBody;
-        if (LocalizationManager.Instance != null)
+        // Registrar la nota recogida en NotepadUIManager (las hojas malditas persistentes del Bosque NO se guardan en el cuaderno)
+        GetLocalizedTitleAndBody(out string finalTitle, out string finalBody);
+        if (!persistAcrossForestLoops && !registeredInNotepad)
         {
-            string keyPrefix = loreId <= 3 ? "lore_hosp" : "lore_tunn";
-            int keyNum = loreId <= 3 ? loreId : loreId - 3;
-            finalTitle = LocalizationManager.Instance.Get($"{keyPrefix}_title_{keyNum}");
-            finalBody = LocalizationManager.Instance.Get($"{keyPrefix}_body_{keyNum}");
+            registeredInNotepad = true;
+            NotepadUIManager.RegisterLoreNote(loreId, finalTitle, finalBody);
         }
-
-        NotepadUIManager.RegisterLoreNote(loreId, finalTitle, finalBody);
 
         Monsters.Amalgam.AmalgamAIController amalgam = FindFirstObjectByType<Monsters.Amalgam.AmalgamAIController>();
         if (amalgam != null)
@@ -285,12 +318,27 @@ public class LoreNoteItem : MonoBehaviour
         MobileInput.SetCursorState(true);
         SetPlayerControlsActive(true);
 
-        Destroy(gameObject); // Desaparece del suelo
+        if (persistAcrossForestLoops)
+        {
+            // En vueltas altas (>= 3), soltar un susurro escalofriante de El Velado al soltar la hoja corrompida
+            if (GetForestCorruptionStage() >= 3 && Monsters.ElVelado.ElVeladoAIController.Instance != null)
+            {
+                AudioClip w = Monsters.ElVelado.ElVeladoAIController.Instance.stalkWhisperClip;
+                if (w != null && Camera.main != null)
+                {
+                    AudioSource.PlayClipAtPoint(w, Camera.main.transform.position - Camera.main.transform.forward * 2.2f, 0.75f);
+                }
+            }
+            return; // La nota permanece en la banca del refugio para corromperse más en cada vuelta
+        }
+
+        Destroy(gameObject); // Desaparece del suelo en notas normales
     }
 
     public void CloseReadingSilently()
     {
         isReading = false;
+        if (persistAcrossForestLoops) return;
         Destroy(gameObject);
     }
 
@@ -334,8 +382,11 @@ public class LoreNoteItem : MonoBehaviour
 
     private void DrawFullscreenReading()
     {
-        // 1. Dibujar fondo oscuro traslúcido completo
-        GUI.color = new Color(0f, 0f, 0f, 0.75f);
+        int corruptStage = GetForestCorruptionStage();
+        float unscaled = Time.unscaledTime;
+
+        // 1. Dibujar fondo oscuro traslúcido completo (más opresivo conforme se corrompe la nota)
+        GUI.color = new Color(corruptStage >= 4 ? 0.06f : 0f, 0f, 0f, Mathf.Lerp(0.75f, 0.86f, Mathf.Clamp01(corruptStage / 4f)));
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
@@ -348,12 +399,56 @@ public class LoreNoteItem : MonoBehaviour
             GUIUtility.ScaleAroundPivot(new Vector2(hudScale, hudScale), pivot);
         }
 
-        // 2. Rectángulo de papel pergamino centrado
+        // 2. Rectángulo de papel pergamino centrado (con ligero temblor progresivo en vueltas altas)
         int w = Mathf.Min(600, Screen.width - 40);
         int h = Mathf.Min(560, Screen.height - 60);
-        Rect paperRect = new Rect(Screen.width / 2 - w / 2, Screen.height / 2 - h / 2, w, h);
+        float shakeAmp = corruptStage >= 4 ? 2.4f : (corruptStage == 3 ? 1.4f : (corruptStage == 2 ? 0.7f : 0f));
+        float jitterX = shakeAmp > 0f ? (Mathf.PerlinNoise(unscaled * 19f, 1.3f) - 0.5f) * 2f * shakeAmp : 0f;
+        float jitterY = shakeAmp > 0f ? (Mathf.PerlinNoise(3.7f, unscaled * 19f) - 0.5f) * 2f * shakeAmp : 0f;
+        Rect paperRect = new Rect(Screen.width / 2 - w / 2 + jitterX, Screen.height / 2 - h / 2 + jitterY, w, h);
 
+        // Tinte de deterioro del papel (Vuelta 1 limpio -> Vuelta 5+ oscuro, húmedo y manchado)
+        Color paperTint = corruptStage switch
+        {
+            0 => Color.white,
+            1 => new Color(0.86f, 0.82f, 0.74f, 1f),
+            2 => new Color(0.75f, 0.69f, 0.60f, 1f),
+            3 => new Color(0.63f, 0.55f, 0.49f, 1f),
+            _ => new Color(0.54f, 0.44f, 0.41f, 1f)
+        };
+        GUI.color = paperTint;
         GUI.DrawTexture(paperRect, paperReadingTex);
+
+        // Superposición progresiva de manchas de sangre/humedad (note_paper_blood) desde la Vuelta 2
+        if (corruptStage >= 1)
+        {
+            if (bloodOverlayTex == null)
+                bloodOverlayTex = Resources.Load<Texture2D>("Texturas/UI/note_paper_blood");
+            if (bloodOverlayTex != null)
+            {
+                float bloodAlpha = corruptStage switch
+                {
+                    1 => 0.16f,
+                    2 => 0.34f,
+                    3 => 0.56f,
+                    _ => 0.74f
+                };
+                GUI.color = new Color(0.85f, 0.72f, 0.68f, bloodAlpha);
+                GUI.DrawTexture(paperRect, bloodOverlayTex);
+            }
+
+            // Viñeta de bordes quemados/oscuros en vueltas 3+
+            if (corruptStage >= 2)
+            {
+                float borderAlpha = Mathf.Clamp01(0.14f + corruptStage * 0.08f);
+                GUI.color = new Color(0.05f, 0.02f, 0.02f, borderAlpha);
+                GUI.DrawTexture(new Rect(paperRect.x, paperRect.y, paperRect.width, 26f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(paperRect.x, paperRect.yMax - 26f, paperRect.width, 26f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(paperRect.x, paperRect.y, 22f, paperRect.height), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(paperRect.xMax - 22f, paperRect.y, 22f, paperRect.height), Texture2D.whiteTexture);
+            }
+        }
+        GUI.color = Color.white;
 
         // Estilos de texto para la nota
         if (contentStyle == null)
@@ -369,21 +464,20 @@ public class LoreNoteItem : MonoBehaviour
             titleStyle.fontSize = 22;
             titleStyle.fontStyle = FontStyle.Bold;
             titleStyle.alignment = TextAnchor.MiddleCenter;
+            titleStyle.richText = true;
 
             closeStyle = new GUIStyle(GUI.skin.button);
             closeStyle.fontSize = 18;
             closeStyle.fontStyle = FontStyle.Bold;
         }
 
-        // Recuperar títulos y cuerpos traducidos para mostrar en la pantalla
-        string finalTitle = noteTitle;
-        string finalBody = noteBody;
-        if (LocalizationManager.Instance != null)
+        // Recuperar títulos y cuerpos traducidos y aplicar corrupción progresiva en vivo (solo efectos visuales)
+        GetLocalizedTitleAndBody(out string finalTitle, out string finalBody);
+        if (corruptStage >= 1)
         {
-            string keyPrefix = loreId <= 3 ? "lore_hosp" : "lore_tunn";
-            int keyNum = loreId <= 3 ? loreId : loreId - 3;
-            finalTitle = LocalizationManager.Instance.Get($"{keyPrefix}_title_{keyNum}");
-            finalBody = LocalizationManager.Instance.Get($"{keyPrefix}_body_{keyNum}");
+            int timeBucket = Mathf.FloorToInt(unscaled * (corruptStage >= 4 ? 7.5f : (corruptStage == 3 ? 4.5f : 2.2f)));
+            finalTitle = CorruptTextVisual(finalTitle, corruptStage, timeBucket, isTitle: true);
+            finalBody  = CorruptTextVisual(finalBody,  corruptStage, timeBucket + 97, isTitle: false);
         }
 
         // Margen y dibujo de texto
@@ -394,6 +488,33 @@ public class LoreNoteItem : MonoBehaviour
         GUILayout.Label(finalBody, contentStyle);
 
         GUILayout.EndArea();
+
+        // Rayones oscuros/rojos, tachadura sobre el título y bandas de estática VHS en vueltas 4–6+
+        if (corruptStage >= 3)
+        {
+            // Tachadura sangrienta sobre el título en corrupción máxima
+            if (corruptStage >= 4)
+            {
+                float pulseRed = 0.55f + 0.25f * Mathf.Sin(unscaled * 5.5f);
+                GUI.color = new Color(0.55f, 0.04f, 0.04f, pulseRed);
+                GUI.DrawTexture(new Rect(paperRect.x + 85f, paperRect.y + 72f, paperRect.width - 170f, 3f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(paperRect.x + 115f, paperRect.y + 78f, paperRect.width - 230f, 2f), Texture2D.whiteTexture);
+            }
+
+            // Líneas horizontales finas de estática VHS cruzando la hoja en tiempo real
+            int bands = corruptStage >= 4 ? 4 : 2;
+            for (int i = 0; i < bands; i++)
+            {
+                float ny = Mathf.Repeat(unscaled * (0.28f + i * 0.17f) + i * 0.31f, 1f);
+                float by = paperRect.y + ny * (paperRect.height - 14f);
+                float bh = (i % 2 == 0) ? 2.5f : 5.0f;
+                GUI.color = (i == 0 && corruptStage >= 4)
+                    ? new Color(0.55f, 0.08f, 0.08f, 0.22f)
+                    : new Color(0.08f, 0.08f, 0.08f, 0.18f);
+                GUI.DrawTexture(new Rect(paperRect.x + 12f, by, paperRect.width - 24f, bh), Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
+        }
 
         // Botón inferior para cerrar la lectura (adaptado a Móvil vs PC y localizado)
         float btnW = 200f;
@@ -419,5 +540,124 @@ public class LoreNoteItem : MonoBehaviour
         }
 
         GUI.matrix = oldMat;
+    }
+
+    private void GetLocalizedTitleAndBody(out string finalTitle, out string finalBody)
+    {
+        finalTitle = noteTitle;
+        finalBody = noteBody;
+        if (LocalizationManager.Instance == null) return;
+
+        string titleKey;
+        string bodyKey;
+        if (loreId >= 41)
+        {
+            int forestNum = loreId - 40;
+            titleKey = $"forest_lore{forestNum}_title";
+            bodyKey  = $"forest_lore{forestNum}_body";
+        }
+        else if (loreId <= 3)
+        {
+            titleKey = $"lore_hosp_title_{loreId}";
+            bodyKey  = $"lore_hosp_body_{loreId}";
+        }
+        else
+        {
+            int tunnNum = loreId - 3;
+            titleKey = $"lore_tunn_title_{tunnNum}";
+            bodyKey  = $"lore_tunn_body_{tunnNum}";
+        }
+
+        string locTitle = LocalizationManager.Instance.Get(titleKey);
+        string locBody  = LocalizationManager.Instance.Get(bodyKey);
+
+        if (!string.IsNullOrEmpty(locTitle) && !locTitle.StartsWith("["))
+            finalTitle = locTitle;
+        if (!string.IsNullOrEmpty(locBody) && !locBody.StartsWith("["))
+            finalBody = locBody;
+    }
+
+    private int GetForestCorruptionStage()
+    {
+        if (!persistAcrossForestLoops) return 0;
+        if (SilentDecay.Forest.ForestLoopGameLogic.Instance == null) return 0;
+        return Mathf.Max(0, SilentDecay.Forest.ForestLoopGameLogic.Instance.CurrentStage);
+    }
+
+    /// <summary>
+    /// Aplica efectos visuales progresivos de corrupción sobre el texto traducido (sin alterar el significado base):
+    /// palabras teñidas en tinta sangre seca y letras que mutan/parpadean en tiempo real conforme sube el bucle.
+    /// </summary>
+    private static string CorruptTextVisual(string source, int stage, int timeBucket, bool isTitle)
+    {
+        if (string.IsNullOrEmpty(source) || stage <= 0) return source;
+
+        float glitchChance = stage switch
+        {
+            1 => 0.015f,
+            2 => 0.045f,
+            3 => 0.10f,
+            _ => 0.17f
+        };
+        float redWordChance = stage switch
+        {
+            1 => 0.03f,
+            2 => 0.10f,
+            3 => 0.20f,
+            _ => 0.34f
+        };
+
+        const string glitchChars = "ØΔ#?3$%¥§/|";
+        System.Text.StringBuilder sb = new System.Text.StringBuilder(source.Length + 128);
+        string[] lines = source.Split('\n');
+
+        for (int li = 0; li < lines.Length; li++)
+        {
+            if (li > 0) sb.Append('\n');
+            string[] words = lines[li].Split(' ');
+            for (int wi = 0; wi < words.Length; wi++)
+            {
+                if (wi > 0) sb.Append(' ');
+                string word = words[wi];
+                if (word.Length == 0) continue;
+
+                // Semilla estable por palabra + variación temporal en etapas avanzadas
+                int wordHash = (li * 73856093) ^ (wi * 19349663) ^ (stage * 83492791);
+                bool paintRed = (Mathf.Abs(wordHash) % 1000) < (redWordChance * 1000f);
+                if (isTitle && stage >= 4) paintRed = true;
+
+                if (paintRed)
+                {
+                    sb.Append(stage >= 4 ? "<color=#6E0909>" : "<color=#5A1414>");
+                }
+
+                for (int ci = 0; ci < word.Length; ci++)
+                {
+                    char c = word[ci];
+                    if (char.IsLetterOrDigit(c))
+                    {
+                        int chHash = (wordHash * 31) ^ (ci * 265443576) ^ (timeBucket * 40503);
+                        float roll = (Mathf.Abs(chHash) % 1000) / 1000f;
+                        if (roll < glitchChance)
+                        {
+                            char rep = glitchChars[Mathf.Abs(chHash >> 3) % glitchChars.Length];
+                            if (!paintRed && stage >= 3 && (Mathf.Abs(chHash) % 3 == 0))
+                            {
+                                sb.Append("<color=#7A0E0E>").Append(rep).Append("</color>");
+                            }
+                            else
+                            {
+                                sb.Append(rep);
+                            }
+                            continue;
+                        }
+                    }
+                    sb.Append(c);
+                }
+
+                if (paintRed) sb.Append("</color>");
+            }
+        }
+        return sb.ToString();
     }
 }

@@ -13,6 +13,7 @@ public class MenuScreenLevelSelect : MonoBehaviour
     private Texture2D texHospitalThumb;
     private Texture2D texTunnelsThumb;
     private Texture2D texDepotThumb;
+    private Texture2D texForestThumb;
     private Texture2D texArrowLeft;
     private Texture2D texArrowRight;
     private Texture2D texLockIcon;
@@ -52,6 +53,8 @@ public class MenuScreenLevelSelect : MonoBehaviour
 
         texDepotThumb    = Resources.Load<Texture2D>("Texturas/UI/DepositoMap");
         if (texDepotThumb == null) texDepotThumb = Resources.Load<Texture2D>("Texturas/UI/game2");
+
+        texForestThumb   = Resources.Load<Texture2D>("Texturas/UI/ForestMap");
 
         texArrowLeft  = Resources.Load<Texture2D>("Texturas/UI/icon_arrow_left");
         texArrowRight = Resources.Load<Texture2D>("Texturas/UI/icon_arrow_right");
@@ -387,19 +390,36 @@ public class MenuScreenLevelSelect : MonoBehaviour
         }
     }
 
-    // ─── Nivel 4: Bosque (Próximamente) ───────────────────────────────────────
+    // ─── Nivel 4: Bosque Liminal (Sector 04) ──────────────────────────────────
     private void DrawForestCard(MenuStyles s)
     {
-        string lvlTitle = GetLocalized("NIVEL 4: BOSQUE", "LEVEL 4: FOREST", "NÍVEL 4: FLORESTA", "УРОВЕНЬ 4: ЛЕС");
-        string lvlDesc  = GetLocalized(
-            "Espesos bosques nocturnos rodeados por niebla impenetrable. Nuevos peligros y enigmas esperan en la próxima actualización.",
-            "Dense nighttime woodlands surrounded by impenetrable fog. New threats and mysteries await in the next update.",
-            "Florestas noturnas densas cercadas por névoa impenetrável. Novos perigos aguardam na próxima atualização.",
-            "Густые ночные леса, окутанные непроглядным туманом. Новые опасности ждут в следующем обновлении."
-        );
-        string lockReqText = GetLocalized("PRÓXIMAMENTE EN PRÓXIMA ACTUALIZACIÓN", "COMING SOON IN FUTURE UPDATE", "EM BREVE NA PRÓXIMA ATUALIZAÇÃO", "СКОРО В СЛЕДУЮЩЕМ ОБНОВЛЕНИИ");
+        bool isUnlocked = (ctx != null && !ctx.isDemoBuild) && ((ctx != null && ctx.unlockAllMapsDebug) || SaveManager.IsDepotCompleted);
 
-        RenderLockedCard(s, null, lvlTitle, lvlDesc, lockReqText);
+        string lvlTitle = GetLocalized("NIVEL 4: BOSQUE LIMINAL", "LEVEL 4: LIMINAL FOREST", "NÍVEL 4: FLORESTA LIMINAL", "УРОВЕНЬ 4: ЛИМИНАЛЬНЫЙ ЛЕС");
+        string lvlDesc  = GetLocalized(
+            "El perímetro exterior bajo tormenta y niebla impenetrable. Sigue solo las señales intactas para romper el bucle y sobrevive a El Velado.",
+            "The outer perimeter under storm and impenetrable fog. Follow only the intact trail markers to break the loop and survive The Veiled.",
+            "O perímetro externo sob tempestade e névoa impenetrável. Siga apenas os sinais intactos para quebrar o ciclo e sobreviva ao Velado.",
+            "Внешний периметр под грозой и непроглядным туманом. Идите лишь по целым знакам, чтобы разорвать цикл и пережить Скрытого."
+        );
+        string diffBadge   = GetLocalized("DIFICULTAD: EXPERTO / PESADILLA", "DIFFICULTY: EXPERT / NIGHTMARE", "DIFICULDADE: EXPERTO / PESADELO", "СЛОЖНОСТЬ: ЭКСПЕРТ / КОШМАР");
+        string playBtnText = GetLocalized("JUGAR CAPÍTULO 4", "PLAY CHAPTER 4", "JOGAR CAPÍTULO 4", "ИГРАТЬ ГЛАВУ 4");
+        string lockReqText = (ctx != null && ctx.isDemoBuild)
+            ? GetLocalized("DISPONIBLE EN LA VERSIÓN COMPLETA", "AVAILABLE IN FULL VERSION", "DISPONÍVEL NA VERSÃO COMPLETA", "ДОСТУПНО В ПОЛНОЙ ВЕРСИИ")
+            : GetLocalized("COMPLETA EL DEPÓSITO (NIVEL 3) PARA DESBLOQUEAR", "COMPLETE INDUSTRIAL DEPOT (LEVEL 3) TO UNLOCK", "COMPLETE O DEPÓSITO (NÍVEL 3) PARA DESBLOQUEAR", "ПРОЙДИТЕ СКЛАД (УРОВЕНЬ 3) ДЛЯ РАЗБЛОКИРОВКИ");
+
+        if (isUnlocked)
+        {
+            RenderActiveCard(s, texForestThumb, lvlTitle, lvlDesc, diffBadge, new Color(0.75f, 0.32f, 0.92f), playBtnText, () =>
+            {
+                ctx.screenPlayOptions.SetTargetLevel("ForestMap", GetLocalized("NIVEL 4: BOSQUE", "LEVEL 4: FOREST", "NÍVEL 4: FLORESTA", "УРОВЕНЬ 4: ЛЕС"));
+                ctx.GoTo(MainMenuManager.MenuState.PlayOptions);
+            });
+        }
+        else
+        {
+            RenderLockedCard(s, texForestThumb, lvlTitle, lvlDesc, lockReqText);
+        }
     }
 
     // ─── Plantilla de Tarjeta Activa (Desbloqueada) ───────────────────────────

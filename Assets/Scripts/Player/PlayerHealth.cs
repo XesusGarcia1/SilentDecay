@@ -441,6 +441,11 @@ public class PlayerHealth : MonoBehaviour
                 }
             }
         }
+        // 4. En el Capítulo 4 (Bosque), El Velado ya reproduce su propio Jumpscare 3D y audio exclusivo
+        else if (SilentDecay.Forest.ForestLoopGameLogic.Instance != null || Monsters.ElVelado.ElVeladoAIController.Instance != null)
+        {
+            playDefaultScream = false;
+        }
 
 
         // Reproducir grito aterrador en 2D al volumen máximo (independiente de la atenuación)
