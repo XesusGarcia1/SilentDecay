@@ -189,32 +189,7 @@ namespace SilentDecay.UI
             float notepadBottom = NotepadUIManager.GetNotebookBottomY();
             float bubbleY = notepadBottom + 12f;
 
-            // --- ANIMACIÓN DE BURBUJA FLOTANTE Y PULSACIÓN ---
-            float floatOffset = Mathf.Sin(Time.time * 3.5f) * 3.5f; // Flotación suave vertical
-            float pulseGlow = 0.6f + Mathf.PingPong(Time.time * 2.5f, 0.4f); // Pulsación de brillo dorado
-
-            float bubbleWidth = 140f;
-            float bubbleHeight = 44f;
-            float bubbleX = Screen.width - 25f - bubbleWidth;
-
-            Rect bubbleRect = new Rect(bubbleX, bubbleY + floatOffset, bubbleWidth, bubbleHeight);
-
-            // 1. Dibujar Fondo Oscuro de Burbuja
-            if (_bubbleBgTex != null)
-            {
-                GUI.color = Color.white;
-                GUI.DrawTexture(bubbleRect, _bubbleBgTex);
-            }
-
-            // 2. Dibujar Borde Dorado Pulsante
-            if (_bubbleBorderTex != null)
-            {
-                GUI.color = new Color(1f, 0.85f, 0.2f, pulseGlow);
-                GUI.DrawTexture(bubbleRect, _bubbleBorderTex);
-                GUI.color = Color.white;
-            }
-
-            // 3. Estilo del Texto de la Burbuja Flotante
+            // 1. Estilo y texto localizado (medir primero para que el botón jamás recorte ES / EN / PT / RU)
             GUIStyle bubbleTextStyle = new GUIStyle(GUI.skin.button);
             bubbleTextStyle.normal.background = null;
             bubbleTextStyle.hover.background = null;
@@ -223,9 +198,37 @@ namespace SilentDecay.UI
             bubbleTextStyle.fontStyle = FontStyle.Bold;
             bubbleTextStyle.normal.textColor = new Color(1f, 0.92f, 0.3f);
             bubbleTextStyle.alignment = TextAnchor.MiddleCenter;
+            bubbleTextStyle.wordWrap = false;
+
+            string label = Loc.Get("ad_recharge_battery");
+            Vector2 labelSize = bubbleTextStyle.CalcSize(new GUIContent(label));
+
+            // --- ANIMACIÓN DE BURBUJA FLOTANTE Y PULSACIÓN ---
+            float floatOffset = Mathf.Sin(Time.time * 3.5f) * 3.5f; // Flotación suave vertical
+            float pulseGlow = 0.6f + Mathf.PingPong(Time.time * 2.5f, 0.4f); // Pulsación de brillo dorado
+
+            float bubbleWidth = Mathf.Max(148f, labelSize.x + 28f);
+            float bubbleHeight = 44f;
+            float bubbleX = Screen.width - 25f - bubbleWidth;
+
+            Rect bubbleRect = new Rect(bubbleX, bubbleY + floatOffset, bubbleWidth, bubbleHeight);
+
+            // 2. Dibujar Fondo Oscuro de Burbuja
+            if (_bubbleBgTex != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(bubbleRect, _bubbleBgTex);
+            }
+
+            // 3. Dibujar Borde Dorado Pulsante
+            if (_bubbleBorderTex != null)
+            {
+                GUI.color = new Color(1f, 0.85f, 0.2f, pulseGlow);
+                GUI.DrawTexture(bubbleRect, _bubbleBorderTex);
+                GUI.color = Color.white;
+            }
 
             // 4. Interacción al pulsar la Burbuja Flotante (localizada y sin emojis incompatibles)
-            string label = Loc.Get("ad_recharge_battery");
             if (GUI.Button(bubbleRect, label, bubbleTextStyle))
             {
                 OnRechargeButtonPressed();

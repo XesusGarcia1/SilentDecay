@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -43,6 +44,7 @@ namespace Monsters.ElVelado
         [SerializeField] private CamouflageForm currentForm = CamouflageForm.Tree;
         public VeladoState CurrentState => currentState;
         public bool IsHunting => currentState == VeladoState.Hunting || currentState == VeladoState.Transforming || currentState == VeladoState.Stunned;
+        public bool IsActivelyChasing => currentState == VeladoState.Hunting || currentState == VeladoState.Transforming;
 
         [Header("Modelos Intercambiables (Deja vacío para usar prototipo automático)")]
         [Tooltip("Prefab de El Velado en su forma real (~2.8m). Cuando tengas tu modelo con Mixamo, arrástralo aquí.")]
@@ -65,6 +67,8 @@ namespace Monsters.ElVelado
         public AudioClip transformClip;
         public AudioClip huntChaseClip;
         public AudioClip stalkWhisperClip;
+        public AudioClip huntRoarClip;
+        public AudioClip jumpscareShriekClip;
 
         [Header("Parámetros de Comportamiento")]
         public float realHeight = 2.8f;
@@ -116,6 +120,8 @@ namespace Monsters.ElVelado
         private float stateTimer = 0f;
         private float nextRepositionTime = 0f;
         private float nextCreakTime = 0f;
+        private float nextHuntRoarTime = 0f;
+        private float nextDistantRoarTime = 0f;
         private float stareTimer = 0f;
         private float noiseMeter = 0f;
         private float campTimer = 0f;
@@ -124,6 +130,13 @@ namespace Monsters.ElVelado
         private float remainingHuntTime = 0f;
         private bool stunTipShown = false;
         private bool lostByStealth = false;
+        private bool isJumpscareActive = false;
+        private float jumpscareOverlayAlpha = 0f;
+        private float lightningRevealUntil = 0f;
+        private bool isFrozenMimicActive = false;
+        private float nextMimicTwitchTime = 0f;
+        private float mimicTwitchEndTime = 0f;
+        private Quaternion frozenMimicBaseRot = Quaternion.identity;
         private Vector3 campAnchorPos;
         private Vector3 baseVisualScale = Vector3.one;
         private bool campWarningShown = false;
@@ -170,27 +183,36 @@ namespace Monsters.ElVelado
             string diff = PlayerPrefs.GetString("SelectedDifficulty", "NORMAL");
             if (diff == "FACIL")
             {
-                huntSpeed = 5.1f;
-                huntDuration = 13.0f;
+                huntSpeed = 4.8f;
+                huntDuration = 11.5f;
+                catchDistance = 1.55f;
                 stareTriggerSeconds = 3.2f;
                 campTriggerSeconds = 22.0f;
                 repositionInterval = 12.0f;
+                flashStunDuration = 4.0f;
+                flashStunCooldown = 5.5f;
             }
             else if (diff == "DIFICIL")
             {
-                huntSpeed = 7.4f;
-                huntDuration = 23.0f;
-                stareTriggerSeconds = 1.7f;
-                campTriggerSeconds = 11.5f;
-                repositionInterval = 6.5f;
+                huntSpeed = 7.1f;
+                huntDuration = 19.0f;
+                catchDistance = 1.65f;
+                stareTriggerSeconds = 1.9f;
+                campTriggerSeconds = 12.5f;
+                repositionInterval = 7.0f;
+                flashStunDuration = 2.3f;
+                flashStunCooldown = 8.5f;
             }
             else
             {
-                huntSpeed = 6.2f;
-                huntDuration = 18.0f;
-                stareTriggerSeconds = 2.4f;
-                campTriggerSeconds = 16.0f;
-                repositionInterval = 9.0f;
+                huntSpeed = 5.7f;
+                huntDuration = 15.0f;
+                catchDistance = 1.60f;
+                stareTriggerSeconds = 2.5f;
+                campTriggerSeconds = 16.5f;
+                repositionInterval = 9.5f;
+                flashStunDuration = 3.2f;
+                flashStunCooldown = 7.0f;
             }
         }
 
@@ -210,10 +232,11 @@ namespace Monsters.ElVelado
             loopSource.loop = true;
             loopSource.playOnAwake = false;
 
-            // Sonidos 100% originales exclusivos del Bosque y El Velado (si no se asignan clips propios en el Inspector)
+            // Sonidos 100% reales o de respaldo si algún clip queda vacío en el Inspector
             if (transformClip == null) transformClip = SilentDecay.Forest.ForestAudioSynth.CreateVeladoTransform();
-            if (huntChaseClip == null) huntChaseClip = SilentDecay.Forest.ForestAudioSynth.CreateVeladoHuntLoop();
+            if (huntChaseClip == null) huntChaseClip = Resources.Load<AudioClip>("Audio/Compartido/Latido") ?? SilentDecay.Forest.ForestAudioSynth.CreateVeladoHuntLoop();
             if (stalkWhisperClip == null) stalkWhisperClip = SilentDecay.Forest.ForestAudioSynth.CreateVeladoStalkWhisper();
+            if (jumpscareShriekClip == null) jumpscareShriekClip = SilentDecay.Forest.ForestAudioSynth.CreateVeladoJumpscareShriek();
 
             if (woodCreakClips == null || woodCreakClips.Length == 0)
             {
@@ -274,11 +297,51 @@ namespace Monsters.ElVelado
         /// </summary>
         public void TriggerHuntFromWrongPath(Vector3 ambushPos)
         {
-            if (currentState == VeladoState.Hunting || currentState == VeladoState.Transforming) return;
+            if (isJumpscareActive || currentState == VeladoState.Hunting || currentState == VeladoState.Transforming) return;
 
             WarpTo(ambushPos);
             FacePlayerInstant();
             BeginTransformation(fastTransition: true);
+        }
+
+        /// <summary>
+        /// Caza final desesperada cuando se abre el Portón de Salida (6/6): obliga al jugador a correr,
+        /// cegar a El Velado con la linterna o burlarlo antes de mantener [E] en el portón.
+        /// </summary>
+        public void TriggerClimaxExitHunt(Vector3 ambushPos)
+        {
+            if (isJumpscareActive) return;
+
+            WarpTo(ambushPos);
+            FacePlayerInstant();
+            currentState = VeladoState.Transforming;
+            stateTimer = 0.65f;
+            DisableAgent();
+            ShowVisual(showRealForm: true, form: currentForm);
+
+            if (transformClip != null && sfxSource != null)
+                sfxSource.PlayOneShot(transformClip, 0.95f);
+            else
+                PlayWoodCreak(1.0f);
+            PlayVeladoRoar(0.96f, 0.90f, 1.02f);
+
+            if (realAnimator != null)
+                TrySetTrigger(realAnimator, "Transform");
+
+            // Al terminar la transformación, mantener la presión de caza final extendida
+            huntDuration = Mathf.Max(huntDuration, 26.0f);
+        }
+
+        /// <summary>
+        /// Llamado por ForestHorrorDirector durante un relámpago: muestra fugazmente la silueta real de 2.8m
+        /// mirando al jugador y la oculta de vuelta al volver la oscuridad.
+        /// </summary>
+        public void RevealBrieflyDuringLightning(float duration)
+        {
+            if (isJumpscareActive || currentState != VeladoState.Camouflaged) return;
+            lightningRevealUntil = Time.time + duration;
+            ShowVisual(showRealForm: true, form: currentForm);
+            FacePlayerInstant();
         }
 
         private void FindPlayer()
@@ -312,6 +375,7 @@ namespace Monsters.ElVelado
 
         private void Update()
         {
+            if (isJumpscareActive) return;
             if (Time.timeScale == 0f || HUDVisibility.ShouldHideGameplayHUD()) return;
 
             if (playerTransform == null)
@@ -400,27 +464,28 @@ namespace Monsters.ElVelado
                 }
             }
 
-            // Regla 2: Ruido excesivo (correr mucho cerca de El Velado)
+            // Regla 2: Ruido excesivo (correr sin freno cerca de El Velado lo despierta en 1.1–1.6s; caminar normal es silencioso)
             float horizontalSpeed = 0f;
             if (playerCC != null)
             {
                 Vector3 v = playerCC.velocity;
                 horizontalSpeed = new Vector2(v.x, v.z).magnitude;
             }
-            if (horizontalSpeed > 5.4f && distToPlayer < 19f)
+            if (horizontalSpeed > 5.8f && distToPlayer < 22f)
             {
-                noiseMeter += Time.deltaTime * 0.32f;
+                float gain = Mathf.Lerp(0.62f, 0.95f, tensionFactor);
+                noiseMeter += Time.deltaTime * gain;
                 if (noiseMeter >= 1.0f)
                 {
                     noiseMeter = 0f;
                     PlayerMonologueManager.ShowLocalized("monologue_forest_heard_you", 3.5f);
-                    BeginTransformation(fastTransition: false);
+                    BeginTransformation(fastTransition: true);
                     return;
                 }
             }
             else
             {
-                noiseMeter = Mathf.Max(0f, noiseMeter - Time.deltaTime * 0.14f);
+                noiseMeter = Mathf.Max(0f, noiseMeter - Time.deltaTime * 0.22f);
             }
 
             // Regla 3: Observarlo fijamente demasiado tiempo (en forma real o camuflada cercana)
@@ -442,6 +507,36 @@ namespace Monsters.ElVelado
 
         // ─── ESTADOS ──────────────────────────────────────────────────────────
 
+        /// <summary>
+        /// Elige una forma de camuflaje ponderada (40% Estatua Mimética congelada si no hay tocón 3D,
+        /// 25% Pino seco real, 20% Roca real, 15% Pino joven real).
+        /// </summary>
+        public CamouflageForm PickRandomCamoForm()
+        {
+            float r = Random.value;
+            if (r < 0.40f) return CamouflageForm.Stump;      // Modo Estatua Mimética si camoStumpPrefab == null
+            if (r < 0.65f) return CamouflageForm.Tree;
+            if (r < 0.85f) return CamouflageForm.Rock;
+            return CamouflageForm.Vegetation;
+        }
+
+        private bool ShouldUseFrozenMimic(CamouflageForm form)
+        {
+            return form == CamouflageForm.Stump && camoStumpPrefab == null && realFormRoot != null;
+        }
+
+        private void RestoreRealAnimatorPose()
+        {
+            isFrozenMimicActive = false;
+            if (realAnimator != null) realAnimator.speed = 1f;
+            if (realFormRoot != null)
+            {
+                realFormRoot.transform.localPosition = Vector3.zero;
+                realFormRoot.transform.localRotation = Quaternion.identity;
+                realFormRoot.transform.localScale = Vector3.one;
+            }
+        }
+
         private void EnterCamouflagedState(CamouflageForm form, Vector3 pos)
         {
             currentState = VeladoState.Camouflaged;
@@ -452,24 +547,79 @@ namespace Monsters.ElVelado
 
             DisableAgent();
             WarpTo(pos);
+
+            // En modo Estatua Mimética, girar inicialmente un poco de lado para engañar al ojo como un tronco muerto
+            if (ShouldUseFrozenMimic(form) && playerTransform != null)
+            {
+                FacePlayerInstant();
+                float sideOffset = (Random.value < 0.5f ? -1f : 1f) * Random.Range(35f, 75f);
+                transform.Rotate(0f, sideOffset, 0f);
+            }
+
             ShowVisual(showRealForm: false, form: form);
             baseVisualScale = GetActiveVisualRoot() != null ? GetActiveVisualRoot().transform.localScale : Vector3.one;
         }
 
         private void TickCamouflaged()
         {
+            // Restaurar camuflaje automáticamente cuando termina el destello de relámpago
+            if (lightningRevealUntil > 0f && Time.time >= lightningRevealUntil)
+            {
+                lightningRevealUntil = 0f;
+                ShowVisual(showRealForm: false, form: currentForm);
+            }
+
             float dist = Vector3.Distance(transform.position, playerTransform.position);
 
-            // Imperfección sutil del camuflaje: respiración/oscilación antinatural apenas perceptible al acercarse
-            GameObject root = GetActiveVisualRoot();
-            if (root != null && dist < 14f)
+            if (isFrozenMimicActive && realFormRoot != null)
             {
-                float breath = 1f + Mathf.Sin(Time.time * 1.9f) * 0.018f;
-                root.transform.localScale = new Vector3(
-                    baseVisualScale.x * (2f - breath),
-                    baseVisualScale.y * breath,
-                    baseVisualScale.z * (2f - breath)
-                );
+                // ESTATUA MIMÉTICA: totalmente inmóvil a lo lejos, pero al alumbrarlo o acercarte (<12m)
+                // sufre espasmos secos de madera y gira de golpe poco a poco hacia ti
+                bool spotlighted = IsInPlayerView() && playerFlashlight != null &&
+                                   playerFlashlight.flashlightLight != null && playerFlashlight.flashlightLight.enabled &&
+                                   dist < 18f;
+
+                if (mimicTwitchEndTime > 0f && Time.time >= mimicTwitchEndTime)
+                {
+                    mimicTwitchEndTime = 0f;
+                    if (realAnimator != null) realAnimator.speed = 0f;
+                    realFormRoot.transform.localRotation = frozenMimicBaseRot;
+                }
+
+                if ((spotlighted || dist < 11f) && Time.time >= nextMimicTwitchTime)
+                {
+                    nextMimicTwitchTime = Time.time + (spotlighted ? Random.Range(0.45f, 0.95f) : Random.Range(1.4f, 2.6f));
+                    mimicTwitchEndTime = Time.time + 0.08f;
+
+                    // Espasmo brusco tipo frame congelado + crujido seco de hueso/madera
+                    if (realAnimator != null) realAnimator.speed = 2.4f;
+                    realFormRoot.transform.localRotation = frozenMimicBaseRot * Quaternion.Euler(
+                        Random.Range(-4f, 5f),
+                        Random.Range(-9f, 9f),
+                        Random.Range(-6f, 6f)
+                    );
+
+                    // Poco a poco gira a mirarte en saltos inquietantes si sigues alumbrándolo
+                    if (spotlighted)
+                    {
+                        FacePlayerSmooth(14f);
+                        if (Random.value < 0.65f) PlayWoodCreak(0.55f);
+                    }
+                }
+            }
+            else
+            {
+                // Imperfección sutil del camuflaje de árbol/roca: respiración antinatural apenas perceptible al acercarse
+                GameObject root = GetActiveVisualRoot();
+                if (root != null && root != realFormRoot && dist < 14f)
+                {
+                    float breath = 1f + Mathf.Sin(Time.time * 1.9f) * 0.018f;
+                    root.transform.localScale = new Vector3(
+                        baseVisualScale.x * (2f - breath),
+                        baseVisualScale.y * breath,
+                        baseVisualScale.z * (2f - breath)
+                    );
+                }
             }
 
             // Crujidos bajos de madera o raíces moviéndose cuando el jugador está cerca
@@ -478,6 +628,9 @@ namespace Monsters.ElVelado
                 nextCreakTime = Time.time + Random.Range(4.5f, 8.5f);
                 PlayWoodCreak(0.6f);
             }
+
+            // Rugido lejano grave en la niebla (tensión constante en el bosque aunque aún no te persiga)
+            TryPlayDistantTensionRoar(dist);
 
             // Si el jugador se pega demasiado al camuflaje (< 2.6m), despierta de golpe
             if (dist < 2.6f)
@@ -500,10 +653,8 @@ namespace Monsters.ElVelado
                     }
                     else
                     {
-                        CamouflageForm nextForm = (CamouflageForm)Random.Range(0, 4);
-                        currentForm = nextForm;
-                        ShowVisual(false, nextForm);
-                        baseVisualScale = GetActiveVisualRoot() != null ? GetActiveVisualRoot().transform.localScale : Vector3.one;
+                        CamouflageForm nextForm = PickRandomCamoForm();
+                        EnterCamouflagedState(nextForm, transform.position);
                     }
                 }
             }
@@ -537,6 +688,9 @@ namespace Monsters.ElVelado
 
             float dist = Vector3.Distance(transform.position, playerTransform.position);
 
+            // Rugido lejano tenso mientras acecha entre los pinos
+            TryPlayDistantTensionRoar(dist);
+
             // Si el jugador se acerca demasiado a la silueta, ataca
             if (dist < 4.5f)
             {
@@ -547,7 +701,7 @@ namespace Monsters.ElVelado
             // Si no lo observan y pasó el tiempo de observación, vuelve a esconderse/reposicionarse
             if (stateTimer > 8.5f && !IsInPlayerView())
             {
-                CamouflageForm nextForm = (CamouflageForm)Random.Range(0, 4);
+                CamouflageForm nextForm = PickRandomCamoForm();
                 Vector3 nextPos = PickHiddenAmbushPoint(preferClose: false);
                 EnterCamouflagedState(nextForm, nextPos);
             }
@@ -628,9 +782,15 @@ namespace Monsters.ElVelado
             if (huntChaseClip != null && loopSource != null)
             {
                 loopSource.clip = huntChaseClip;
-                loopSource.volume = 0.65f;
+                loopSource.spatialBlend = 0.25f; // Latido opresivo cercano al oído durante la persecución
+                loopSource.pitch = 1.18f;
+                loopSource.volume = 0.72f;
                 loopSource.Play();
             }
+
+            // Rugido visceral al iniciar la caza + programar rugidos periódicos durante la persecución
+            PlayVeladoRoar(0.95f, 0.92f, 1.05f);
+            nextHuntRoarTime = Time.time + Random.Range(4.5f, 7.2f);
         }
 
         private void TickHunting()
@@ -643,13 +803,15 @@ namespace Monsters.ElVelado
 
             if (dist <= catchDistance)
             {
-                StopHuntAudio();
-                if (playerHealth != null)
-                {
-                    playerHealth.TakeDamage(9999f);
-                }
-                EnterCooldownState();
+                StartCoroutine(VeladoJumpscareRoutine());
                 return;
+            }
+
+            // Rugidos 3D periódicos durante la persecución para sentir cuán cerca viene detrás de ti
+            if (Time.time >= nextHuntRoarTime)
+            {
+                nextHuntRoarTime = Time.time + Random.Range(4.8f, 7.8f);
+                PlayVeladoRoar(0.88f, 0.86f, 1.04f);
             }
 
             // ─── CONTRAATAQUE 1: DESLUMBRAR CON LINTERNA EN CAZA ───
@@ -721,7 +883,7 @@ namespace Monsters.ElVelado
             }
 
             // Fin de caza si el jugador sobrevive, rompe el rastro en la oscuridad o se aleja en la niebla
-            if (stateTimer <= 0f || dist > 30f)
+            if (stateTimer <= 0f || dist > 42f)
             {
                 if (lostByStealth)
                 {
@@ -747,7 +909,9 @@ namespace Monsters.ElVelado
                 TrySetTrigger(realAnimator, "Transform"); // Dispara Zombie Scream / retroceso
             }
 
-            if (transformClip != null && sfxSource != null)
+            if (huntRoarClip != null)
+                PlayVeladoRoar(0.95f, 1.14f, 1.24f); // Rugido agudo de dolor/aturdimiento por la linterna
+            else if (transformClip != null && sfxSource != null)
                 sfxSource.PlayOneShot(transformClip, 1.0f);
             else
                 PlayWoodCreak(1.0f);
@@ -790,6 +954,105 @@ namespace Monsters.ElVelado
                     EnterHuntingState(remainingHuntTime);
                 }
             }
+        }
+
+        private IEnumerator VeladoJumpscareRoutine()
+        {
+            if (isJumpscareActive) yield break;
+            isJumpscareActive = true;
+            RestoreRealAnimatorPose();
+            DisableAgent();
+            StopHuntAudio();
+
+            var fpc = playerTransform != null ? playerTransform.GetComponentInChildren<StarterAssets.FirstPersonController>(true) : null;
+            if (fpc != null) fpc.enabled = false;
+
+            Camera cam = Camera.main;
+            Quaternion originalCamRot = cam != null ? cam.transform.rotation : Quaternion.identity;
+            GameObject scareLightObj = null;
+            Light scareLight = null;
+
+            if (cam != null)
+            {
+                // Colocar a El Velado justo frente a la cámara mirándote de arriba abajo
+                Vector3 fwd = cam.transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+                fwd.Normalize();
+
+                Vector3 frontPos = cam.transform.position + fwd * 1.25f;
+                frontPos.y = SilentDecay.Forest.ForestEnvironmentBuilder.SampleTerrainHeight(frontPos.x, frontPos.z);
+                transform.position = frontPos;
+                ShowVisual(showRealForm: true, form: currentForm);
+                FacePlayerInstant();
+
+                // Foco frío parpadeante iluminando su rostro de corteza a quemarropa
+                scareLightObj = new GameObject("Velado_JumpscareLight");
+                scareLightObj.transform.position = cam.transform.position + fwd * 0.35f;
+                scareLight = scareLightObj.AddComponent<Light>();
+                scareLight.type = LightType.Point;
+                scareLight.range = 4.5f;
+                scareLight.intensity = 6.5f;
+                scareLight.color = new Color(0.92f, 0.96f, 1f);
+                scareLight.shadows = LightShadows.None;
+            }
+
+            if (realAnimator != null)
+            {
+                TrySetBool(realAnimator, "IsHunting", false);
+                TrySetTrigger(realAnimator, "Transform"); // Zombie Scream directo a la cámara
+            }
+
+            if (jumpscareShriekClip != null)
+            {
+                // Reproducir Velado_Jumpscare.ogg en 2D limpio al volumen máximo (sin atenuación 3D ni doble susto)
+                GameObject jsAudioObj = new GameObject("Velado_JumpscareAudio");
+                AudioSource jsSrc = jsAudioObj.AddComponent<AudioSource>();
+                jsSrc.clip = jumpscareShriekClip;
+                jsSrc.spatialBlend = 0f;
+                jsSrc.volume = 1.0f;
+                jsSrc.ignoreListenerVolume = true;
+                jsSrc.Play();
+                Destroy(jsAudioObj, jumpscareShriekClip.length + 0.25f);
+            }
+
+            float elapsed = 0f;
+            float duration = 1.05f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float prog = elapsed / duration;
+                jumpscareOverlayAlpha = Mathf.Sin(prog * Mathf.PI);
+                paranoiaVisualIntensity = 1.0f;
+
+                if (cam != null)
+                {
+                    Vector3 faceTarget = transform.position + Vector3.up * 2.15f;
+                    Quaternion look = Quaternion.LookRotation((faceTarget - cam.transform.position).normalized);
+                    float shake = (1f - prog * 0.4f) * 5.2f;
+                    Quaternion jitter = Quaternion.Euler(Random.Range(-shake, shake), Random.Range(-shake, shake), Random.Range(-shake * 0.7f, shake * 0.7f));
+                    cam.transform.rotation = look * jitter;
+                }
+
+                if (scareLight != null)
+                {
+                    scareLight.intensity = (Mathf.FloorToInt(elapsed * 26f) % 2 == 0) ? 7.5f : 1.2f;
+                }
+
+                yield return null;
+            }
+
+            if (scareLightObj != null) Destroy(scareLightObj);
+            jumpscareOverlayAlpha = 0f;
+            paranoiaVisualIntensity = 0f;
+            if (fpc != null) fpc.enabled = true;
+
+            isJumpscareActive = false;
+            if (playerHealth != null)
+            {
+                playerHealth.TakeDamage(9999f);
+            }
+            EnterCooldownState();
         }
 
         private void EnterCooldownState()
@@ -952,6 +1215,30 @@ namespace Monsters.ElVelado
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * speed);
         }
 
+        private void PlayVeladoRoar(float volume, float minPitch, float maxPitch)
+        {
+            if (huntRoarClip == null || sfxSource == null) return;
+            sfxSource.pitch = Random.Range(minPitch, maxPitch);
+            sfxSource.PlayOneShot(huntRoarClip, volume);
+        }
+
+        private void TryPlayDistantTensionRoar(float distToPlayer)
+        {
+            if (huntRoarClip == null || sfxSource == null) return;
+            if (nextDistantRoarTime <= 0f)
+            {
+                // Primer rugido lejano a los 12-20s para meter tensión desde el principio del nivel
+                nextDistantRoarTime = Time.time + Random.Range(12f, 20f);
+                return;
+            }
+            if (Time.time >= nextDistantRoarTime && distToPlayer >= 8.5f)
+            {
+                float scale = Mathf.Lerp(1.1f, 0.65f, tensionFactor);
+                nextDistantRoarTime = Time.time + Random.Range(20f, 34f) * scale;
+                PlayVeladoRoar(Mathf.Lerp(0.48f, 0.70f, tensionFactor), 0.72f, 0.84f);
+            }
+        }
+
         private void PlayWoodCreak(float volume)
         {
             if (sfxSource == null) return;
@@ -1019,8 +1306,8 @@ namespace Monsters.ElVelado
         private void OnGUI()
         {
             bool showFlashBar = currentState == VeladoState.Hunting && flashExposureTimer > 0.08f && flashStunHoldSeconds > 0.01f;
-            if (paranoiaVisualIntensity <= 0.02f && !showFlashBar) return;
-            if (Time.timeScale == 0f || HUDVisibility.ShouldHideGameplayHUD()) return;
+            if (paranoiaVisualIntensity <= 0.02f && !showFlashBar && jumpscareOverlayAlpha <= 0.01f) return;
+            if (!isJumpscareActive && (Time.timeScale == 0f || HUDVisibility.ShouldHideGameplayHUD())) return;
 
             if (vhsGlitchTex == null)
             {
@@ -1074,6 +1361,13 @@ namespace Monsters.ElVelado
                 GUI.DrawTexture(new Rect(bx, by, barW * prog, barH), vhsGlitchTex);
             }
 
+            // Destello rojo/estática violento durante el Jumpscare de El Velado
+            if (jumpscareOverlayAlpha > 0.01f)
+            {
+                GUI.color = new Color(0.55f, 0.04f, 0.04f, jumpscareOverlayAlpha * 0.35f);
+                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), vhsGlitchTex);
+            }
+
             GUI.color = prevColor;
             GUI.depth = prevDepth;
         }
@@ -1098,11 +1392,12 @@ namespace Monsters.ElVelado
                 realFormRoot = BuildPrototypeVeladoRealForm();
             }
 
-            // 2. Formas de Camuflaje
-            camoRoots[CamouflageForm.Tree]       = AttachOrBuildCamo(camoTreePrefab, CamouflageForm.Tree);
-            camoRoots[CamouflageForm.Stump]      = AttachOrBuildCamo(camoStumpPrefab, CamouflageForm.Stump);
-            camoRoots[CamouflageForm.Rock]       = AttachOrBuildCamo(camoRockPrefab, CamouflageForm.Rock);
-            camoRoots[CamouflageForm.Vegetation] = AttachOrBuildCamo(camoBushPrefab, CamouflageForm.Vegetation);
+            // 2. Formas de Camuflaje (si falta algún prefab —como el tocón— reutilizar un prefab real en vez del cilindro primitivo)
+            GameObject realFallback = camoTreePrefab != null ? camoTreePrefab : (camoRockPrefab != null ? camoRockPrefab : camoBushPrefab);
+            camoRoots[CamouflageForm.Tree]       = AttachOrBuildCamo(camoTreePrefab  != null ? camoTreePrefab  : realFallback, CamouflageForm.Tree);
+            camoRoots[CamouflageForm.Stump]      = AttachOrBuildCamo(camoStumpPrefab != null ? camoStumpPrefab : realFallback, CamouflageForm.Stump);
+            camoRoots[CamouflageForm.Rock]       = AttachOrBuildCamo(camoRockPrefab  != null ? camoRockPrefab  : realFallback, CamouflageForm.Rock);
+            camoRoots[CamouflageForm.Vegetation] = AttachOrBuildCamo(camoBushPrefab  != null ? camoBushPrefab  : realFallback, CamouflageForm.Vegetation);
         }
 
         private void EnsureRealFormVisibleAndScaled(GameObject root)
@@ -1166,10 +1461,50 @@ namespace Monsters.ElVelado
 
         private void ShowVisual(bool showRealForm, CamouflageForm form)
         {
-            if (realFormRoot != null) realFormRoot.SetActive(showRealForm);
+            if (showRealForm)
+            {
+                RestoreRealAnimatorPose();
+                if (realFormRoot != null) realFormRoot.SetActive(true);
+                foreach (var kv in camoRoots)
+                {
+                    if (kv.Value != null) kv.Value.SetActive(false);
+                }
+                return;
+            }
+
+            if (ShouldUseFrozenMimic(form))
+            {
+                // MODO ESTATUA MIMÉTICA: su propio cuerpo 3D de 2.8m congelado rígidamente como un tronco muerto torcido
+                isFrozenMimicActive = true;
+                nextMimicTwitchTime = Time.time + Random.Range(0.7f, 1.5f);
+                mimicTwitchEndTime = 0f;
+
+                foreach (var kv in camoRoots)
+                {
+                    if (kv.Value != null) kv.Value.SetActive(false);
+                }
+                if (realFormRoot != null)
+                {
+                    realFormRoot.SetActive(true);
+                    realFormRoot.transform.localPosition = Vector3.zero;
+                    realFormRoot.transform.localScale = Vector3.one;
+                    frozenMimicBaseRot = Quaternion.Euler(Random.Range(5f, 10f), 0f, (Random.value < 0.5f ? -1f : 1f) * Random.Range(4f, 8f));
+                    realFormRoot.transform.localRotation = frozenMimicBaseRot;
+                }
+                if (realAnimator != null)
+                {
+                    realAnimator.Play("Idle", 0, Random.Range(0.15f, 0.78f));
+                    realAnimator.Update(0f);
+                    realAnimator.speed = 0f;
+                }
+                return;
+            }
+
+            RestoreRealAnimatorPose();
+            if (realFormRoot != null) realFormRoot.SetActive(false);
             foreach (var kv in camoRoots)
             {
-                if (kv.Value != null) kv.Value.SetActive(!showRealForm && kv.Key == form);
+                if (kv.Value != null) kv.Value.SetActive(kv.Key == form);
             }
         }
 

@@ -15,7 +15,7 @@ public class BatteryItem : MonoBehaviour
     void Start()
     {
         rechargeAmount = 60f; // Cada pila recarga un 60% de energía
-        interactDistance = 2.5f; // Distancia natural y cercana (2.5m)
+        interactDistance = Mathf.Max(interactDistance, 3.0f); // Distancia cómoda (mín 3.0m, respeta valores mayores del mapa)
         FindPlayer();
 
         // 1. Activar forzosamente todos los objetos mallas hijos (para corregir si 'battery' estaba apagado en el Inspector)
@@ -39,7 +39,17 @@ public class BatteryItem : MonoBehaviour
             box = gameObject.AddComponent<BoxCollider>();
         }
         box.isTrigger = true;
-        box.size = new Vector3(0.4f, 0.4f, 0.4f);
+
+        // Centrar el collider exactamente sobre la malla visible de la pila (evita que quede bajo el terreno
+        // cuando el prefab tiene un offset interno Y y el raycast del suelo lo bloquee).
+        Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+        if (rends.Length > 0)
+        {
+            Bounds wb = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++) wb.Encapsulate(rends[i].bounds);
+            box.center = transform.InverseTransformPoint(wb.center + Vector3.up * 0.04f);
+        }
+        box.size = new Vector3(0.55f, 0.55f, 0.55f);
     }
 
     void FindPlayer()

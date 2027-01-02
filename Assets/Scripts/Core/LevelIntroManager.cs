@@ -35,6 +35,10 @@ public static class LevelIntroData
         {
             return LocalizationManager.Instance.Get(character == "Female" ? "intro_depot_nora" : "intro_depot_ethan");
         }
+        else if (lower.Contains("forest") || lower.Contains("bosque"))
+        {
+            return LocalizationManager.Instance.Get(character == "Female" ? "intro_forest_nora" : "intro_forest_ethan");
+        }
         else if (lower.Contains("tut") || lower.Contains("tutorial"))
         {
             return LocalizationManager.Instance.Get("intro_tutorial");
@@ -63,6 +67,11 @@ public static class LevelIntroData
         else if (mapType.ToLower() == "industrial" || mapType.ToLower() == "depot")
         {
             string key = (character == "Female") ? "monologue_depot_nora" : "monologue_depot_ethan";
+            PlayerMonologueManager.ShowDialogue(LocalizationManager.Instance.Get(key), 6.0f);
+        }
+        else if (mapType.ToLower() == "forest" || mapType.ToLower() == "bosque")
+        {
+            string key = (character == "Female") ? "monologue_forest_nora" : "monologue_forest_ethan";
             PlayerMonologueManager.ShowDialogue(LocalizationManager.Instance.Get(key), 6.0f);
         }
     }

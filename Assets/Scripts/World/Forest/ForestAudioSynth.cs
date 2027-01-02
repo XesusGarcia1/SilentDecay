@@ -56,6 +56,82 @@ namespace SilentDecay.Forest
         }
 
         /// <summary>
+        /// Loop continuo y natural de lluvia cayendo sobre pinos y tierra húmeda (8s sin cortes ni siseo áspero).
+        /// Combina cama filtrada suave (sin ruido blanco agresivo) + gotas orgánicas aleatorias sobre hojas.
+        /// </summary>
+        public static AudioClip CreateContinuousRainLoop()
+        {
+            int length = SampleRate * 8;
+            float[] raw = new float[length];
+            System.Random rng = new System.Random(2027);
+
+            // Filtro rosa aproximado + paso-banda suave para lluvia cálida de bosque
+            float b0 = 0f, b1 = 0f, b2 = 0f;
+            float hpPrev = 0f, hpOut = 0f;
+            float lpBed = 0f;
+
+            for (int i = 0; i < length; i++)
+            {
+                float t = i / (float)length;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+                // Ruido rosa ligero (Paul Kellet simplificado) -> mucho más natural que ruido blanco
+                b0 = 0.9970f * b0 + white * 0.0290f;
+                b1 = 0.9850f * b1 + white * 0.0325f;
+                b2 = 0.9500f * b2 + white * 0.0480f;
+                float pink = (b0 + b1 + b2 + white * 0.085f);
+
+                // Quitar subgraves fangosos (high-pass suave) y suavizar agudos metálicos (low-pass)
+                hpOut = 0.94f * (hpOut + pink - hpPrev);
+                hpPrev = pink;
+                lpBed = 0.62f * lpBed + 0.38f * hpOut;
+
+                // Respiración sutil de la lluvia entre las copas de los árboles
+                float swell = 0.86f + 0.14f * Mathf.Sin(t * Mathf.PI * 2f) + 0.06f * Mathf.Sin(t * Mathf.PI * 4f + 1.3f);
+                raw[i] = lpBed * 1.45f * swell;
+            }
+
+            // Salpicaduras individuales de gotas cayendo sobre hojas/madera alrededor del jugador
+            int dropCount = 260;
+            for (int d = 0; d < dropCount; d++)
+            {
+                int startSample = rng.Next(0, length);
+                int dropLen = rng.Next(70, 210);
+                float amp = (float)(0.05 + rng.NextDouble() * 0.14);
+                float freq = (float)(650.0 + rng.NextDouble() * 1450.0);
+
+                for (int k = 0; k < dropLen; k++)
+                {
+                    int idx = (startSample + k) % length;
+                    float dt = k / (float)dropLen;
+                    float env = Mathf.Exp(-dt * 7.5f) * Mathf.Clamp01(dt * 18f);
+                    float tick = Mathf.Sin(2f * Mathf.PI * freq * (k / (float)SampleRate)) * 0.55f
+                               + ((float)(rng.NextDouble() * 2.0 - 1.0)) * 0.45f;
+                    raw[idx] += tick * env * amp;
+                }
+            }
+
+            // Crossfade exacto en los extremos (0.35s) para loop 100% libre de clic
+            int fadeSamples = Mathf.RoundToInt(SampleRate * 0.35f);
+            float[] data = new float[length];
+            for (int i = 0; i < length; i++)
+            {
+                data[i] = Mathf.Clamp(raw[i], -0.82f, 0.82f);
+            }
+            for (int i = 0; i < fadeSamples; i++)
+            {
+                float k = i / (float)fadeSamples;
+                int tailIdx = length - fadeSamples + i;
+                float blended = Mathf.Lerp(raw[tailIdx], raw[i], k);
+                data[i] = Mathf.Clamp(blended, -0.82f, 0.82f);
+            }
+
+            AudioClip clip = AudioClip.Create("Forest_ContinuousRain_Original", length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
         /// Crujido orgánico de madera/raíces tensándose o rama rompiéndose (3 variantes por semilla).
         /// </summary>
         public static AudioClip CreateWoodCreak(int variantSeed)
@@ -222,6 +298,198 @@ namespace SilentDecay.Forest
             }
 
             AudioClip clip = AudioClip.Create("Forest_LoopShift_Original", length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Trueno lejano rodando entre las montañas/pinos (4.2s): golpe seco inicial + retumbo subgrave.
+        /// </summary>
+        public static AudioClip CreateDistantThunder()
+        {
+            int length = Mathf.RoundToInt(SampleRate * 4.2f);
+            float[] data = new float[length];
+            System.Random rng = new System.Random(8421);
+
+            float lp1 = 0f, lp2 = 0f, lp3 = 0f;
+            for (int i = 0; i < length; i++)
+            {
+                float t = i / (float)length;
+                float sec = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+                // Estallido inicial + retumbo ondulante que se aleja
+                float crack = Mathf.Exp(-sec * 4.8f) * 0.85f;
+                float rumbleWaves = (0.55f + 0.45f * Mathf.Sin(sec * 3.7f + 0.4f) * Mathf.Sin(sec * 1.9f))
+                                    * Mathf.Pow(1f - t, 1.35f) * Mathf.Clamp01(sec * 8f);
+
+                lp1 = 0.96f * lp1 + 0.04f * white;
+                lp2 = 0.94f * lp2 + 0.06f * lp1;
+                lp3 = 0.88f * lp3 + 0.12f * lp2;
+
+                float subBoom = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(54f, 28f, t) * sec) * Mathf.Exp(-sec * 1.8f) * 0.45f;
+                data[i] = Mathf.Clamp((lp2 * 4.2f * rumbleWaves + lp3 * 2.4f * crack + subBoom), -0.95f, 0.95f);
+            }
+
+            AudioClip clip = AudioClip.Create("Forest_DistantThunder_Original", length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Chasquido seco y repentino de rama rompiéndose justo detrás del jugador (0.38s).
+        /// </summary>
+        public static AudioClip CreateTwigSnap()
+        {
+            int length = Mathf.RoundToInt(SampleRate * 0.38f);
+            float[] data = new float[length];
+            System.Random rng = new System.Random(6209);
+
+            float prev = 0f;
+            for (int i = 0; i < length; i++)
+            {
+                float sec = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float hp = white - prev * 0.72f;
+                prev = white;
+
+                // Dos micro-quiebres muy seguidos (astilla + fractura)
+                float e1 = Mathf.Exp(-sec * 55f);
+                float e2 = (sec > 0.055f) ? Mathf.Exp(-(sec - 0.055f) * 32f) * 0.85f : 0f;
+                float woodRes = Mathf.Sin(2f * Mathf.PI * 640f * sec) * e1 * 0.35f +
+                                Mathf.Sin(2f * Mathf.PI * 410f * sec) * e2 * 0.30f;
+
+                data[i] = Mathf.Clamp((hp * (e1 * 1.35f + e2 * 1.1f) + woodRes) * 0.9f, -0.95f, 0.95f);
+            }
+
+            AudioClip clip = AudioClip.Create("Forest_TwigSnap_Original", length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Tres pisadas lentas sobre hojas secas y ramas (1.75s) — se detienen en seco si volteas.
+        /// </summary>
+        public static AudioClip CreateLeafFootsteps()
+        {
+            int length = Mathf.RoundToInt(SampleRate * 1.75f);
+            float[] data = new float[length];
+            System.Random rng = new System.Random(4913);
+
+            float[] stepTimes = new float[] { 0.08f, 0.62f, 1.18f };
+            float lp = 0f, prev = 0f;
+
+            for (int i = 0; i < length; i++)
+            {
+                float sec = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float crunch = white - prev * 0.65f;
+                prev = white;
+                lp = 0.82f * lp + 0.18f * white;
+
+                float env = 0f;
+                float thud = 0f;
+                for (int s = 0; s < stepTimes.Length; s++)
+                {
+                    float dt = sec - stepTimes[s];
+                    if (dt >= 0f && dt < 0.28f)
+                    {
+                        float e = Mathf.Sin((dt / 0.28f) * Mathf.PI) * Mathf.Exp(-dt * 5.5f);
+                        env += e;
+                        thud += Mathf.Sin(2f * Mathf.PI * 75f * dt) * Mathf.Exp(-dt * 24f) * 0.45f;
+                    }
+                }
+
+                data[i] = Mathf.Clamp((crunch * 0.65f + lp * 0.75f) * env + thud, -0.9f, 0.9f);
+            }
+
+            AudioClip clip = AudioClip.Create("Forest_LeafFootsteps_Original", length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Alarido distorsionado de madera rasgándose + impacto grave para el Jumpscare de El Velado (1.25s).
+        /// </summary>
+        public static AudioClip CreateVeladoJumpscareShriek()
+        {
+            int length = Mathf.RoundToInt(SampleRate * 1.25f);
+            float[] data = new float[length];
+            System.Random rng = new System.Random(9973);
+
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            float lp = 0f;
+
+            for (int i = 0; i < length; i++)
+            {
+                float t = i / (float)length;
+                float sec = i / (float)SampleRate;
+                float env = Mathf.Clamp01(sec * 80f) * Mathf.Pow(1f - t, 0.75f);
+
+                // Tres frecuencias disonantes moduladas agresivamente (alarido orgánico inhumano)
+                float vib = Mathf.Sin(sec * 46f) * 38f;
+                float f1 = Mathf.Lerp(420f, 195f, t) + vib;
+                float f2 = Mathf.Lerp(615f, 290f, t) - vib * 1.3f;
+                float f3 = Mathf.Lerp(980f, 520f, t) + Mathf.Sin(sec * 73f) * 65f;
+
+                p1 += (2f * Mathf.PI * f1) / SampleRate;
+                p2 += (2f * Mathf.PI * f2) / SampleRate;
+                p3 += (2f * Mathf.PI * f3) / SampleRate;
+
+                float scream = (float)System.Math.Tanh((Mathf.Sin(p1) * 0.9f + Mathf.Sin(p2) * 0.75f + Mathf.Sin(p3) * 0.5f) * 2.4f);
+
+                // Impacto subgrave al inicio + estruendo rasgado
+                float slam = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(95f, 26f, Mathf.Clamp01(sec * 2.5f)) * sec) * Mathf.Exp(-sec * 3.8f) * 1.1f;
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = 0.65f * lp + 0.35f * noise;
+
+                data[i] = Mathf.Clamp((scream * 0.62f + slam * 0.65f + lp * 0.45f) * env, -0.98f, 0.98f);
+            }
+
+            AudioClip clip = AudioClip.Create("Velado_JumpscareShriek_Original", length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Pisada orgánica sobre lodo húmedo, charcos y hojas de pino (0.22–0.26s) exclusiva para el Bosque.
+        /// </summary>
+        public static AudioClip CreateForestMudStep(bool isRun)
+        {
+            float duration = isRun ? 0.21f : 0.26f;
+            int length = Mathf.RoundToInt(SampleRate * duration);
+            float[] data = new float[length];
+            System.Random rng = new System.Random(isRun ? 8821 : 4419);
+
+            float lpMud = 0f, lpSquelch = 0f, prev = 0f;
+            float gain = isRun ? 0.88f : 0.62f;
+
+            for (int i = 0; i < length; i++)
+            {
+                float t = i / (float)length;
+                float sec = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+                // 1. Golpe sordo del talón sobre tierra mojada
+                float thudEnv = Mathf.Exp(-sec * (isRun ? 28f : 22f));
+                float thud = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(92f, 44f, t) * sec) * thudEnv * 0.52f;
+
+                // 2. Chof húmedo de barro (band-pass medio-grave)
+                lpMud = 0.86f * lpMud + 0.14f * white;
+                float mudEnv = Mathf.Sin(t * Mathf.PI) * Mathf.Exp(-t * 2.4f);
+                float mudSquelch = lpMud * mudEnv * 1.45f;
+
+                // 3. Crujido breve de agujas de pino / gravilla mojada al apoyar la punta
+                float hp = white - prev * 0.78f;
+                prev = white;
+                lpSquelch = 0.68f * lpSquelch + 0.32f * hp;
+                float leafEnv = Mathf.Clamp01((t - 0.14f) * 8f) * Mathf.Exp(-Mathf.Max(0f, t - 0.14f) * 6.5f);
+                float wetLeaves = lpSquelch * leafEnv * (isRun ? 0.65f : 0.48f);
+
+                data[i] = Mathf.Clamp((thud + mudSquelch + wetLeaves) * gain, -0.92f, 0.92f);
+            }
+
+            AudioClip clip = AudioClip.Create(isRun ? "Forest_MudRunStep" : "Forest_MudWalkStep", length, 1, SampleRate, false);
             clip.SetData(data, 0);
             return clip;
         }

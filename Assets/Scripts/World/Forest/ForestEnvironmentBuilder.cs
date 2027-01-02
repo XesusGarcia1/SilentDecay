@@ -14,9 +14,9 @@ namespace SilentDecay.Forest
     /// </summary>
     public static class ForestEnvironmentBuilder
     {
-        public const float TerrainSize = 96f;
-        public const float TerrainCenterZ = 14f;
-        public static readonly Vector3 JunctionOrigin = new Vector3(0f, 0f, 11f);
+        public const float TerrainSize = 152f;
+        public const float TerrainCenterZ = 20f;
+        public static readonly Vector3 JunctionOrigin = new Vector3(0f, 0f, 16f);
         public static readonly float[] BranchAngles = new float[] { -42f, 0f, 42f };
 
         /// <summary>
@@ -31,47 +31,47 @@ namespace SilentDecay.Forest
 
         /// <summary>
         /// Máscara orgánica del camino de tierra/barro (1.0 = centro del camino, 0.0 = bosque/colina).
-        /// Incluye ondulación suave para evitar líneas rectas artificiales.
+        /// Camino largo con curvatura natural (~37m de entrada + 3 senderos de ~42m).
         /// </summary>
         public static float SampleTrailMask(float x, float z)
         {
             float mask = 0f;
 
-            // 1. Camino principal de entrada (z = -15 a 11) con transición longitudinal 100% suave (sin cortes bruscos)
-            float mainEndFade = SmoothRange(-16f, -12f, z) * (1f - SmoothRange(9.5f, 13.5f, z));
+            // 1. Camino principal de entrada (z = -28 a +16) con curva en S para ocultar el cruce en la niebla
+            float mainEndFade = SmoothRange(-29f, -23f, z) * (1f - SmoothRange(13.5f, 19.5f, z));
             if (mainEndFade > 0.001f)
             {
-                float curveX = Mathf.Sin(z * 0.12f) * 0.75f;
+                float curveX = Mathf.Sin((z + 8f) * 0.085f) * 2.1f;
                 float dist = Mathf.Abs(x - curveX);
-                float roadHalfWidth = Mathf.Lerp(2.4f, 3.6f, SmoothRange(4f, 11f, z));
-                float edgeNoise = (Mathf.PerlinNoise(x * 0.35f + 11f, z * 0.35f + 3f) - 0.5f) * 0.65f;
-                float m = (1f - SmoothRange(roadHalfWidth * 0.6f, roadHalfWidth + 2.2f + edgeNoise, dist)) * mainEndFade;
+                float roadHalfWidth = Mathf.Lerp(2.5f, 4.0f, SmoothRange(6f, 16f, z));
+                float edgeNoise = (Mathf.PerlinNoise(x * 0.30f + 11f, z * 0.30f + 3f) - 0.5f) * 0.75f;
+                float m = (1f - SmoothRange(roadHalfWidth * 0.6f, roadHalfWidth + 2.4f + edgeNoise, dist)) * mainEndFade;
                 if (m > mask) mask = m;
             }
 
-            // 2. Claro amplio del cruce alrededor de (0, 11)
+            // 2. Claro amplio del cruce alrededor de (0, 16)
             float dJunc = Vector2.Distance(new Vector2(x, z), new Vector2(JunctionOrigin.x, JunctionOrigin.z));
-            float juncNoise = (Mathf.PerlinNoise(x * 0.25f + 2f, z * 0.25f + 9f) - 0.5f) * 1.1f;
-            float juncMask = 1f - SmoothRange(3.2f, 7.2f + juncNoise, dJunc);
+            float juncNoise = (Mathf.PerlinNoise(x * 0.22f + 2f, z * 0.22f + 9f) - 0.5f) * 1.2f;
+            float juncMask = 1f - SmoothRange(3.8f, 8.4f + juncNoise, dJunc);
             if (juncMask > mask) mask = juncMask;
 
-            // 3. Claro frente al refugio del guardabosques (-3.8, -1.5)
-            float dPost = Vector2.Distance(new Vector2(x, z), new Vector2(-3.8f, -1.5f));
-            float postMask = 1f - SmoothRange(2.5f, 5.5f, dPost);
+            // 3. Claro frente al refugio del guardabosques (-5.2, -14.5)
+            float dPost = Vector2.Distance(new Vector2(x, z), new Vector2(-5.2f, -14.5f));
+            float postMask = 1f - SmoothRange(2.8f, 6.2f, dPost);
             if (postMask > mask) mask = postMask;
 
-            // 4. Los 3 senderos divergentes (-42°, 0°, +42°) con desvanecimiento suave al inicio y al final
+            // 4. Los 3 senderos divergentes (-42°, 0°, +42°) extendidos a ~44m en la niebla
             Vector3 fromJ = new Vector3(x - JunctionOrigin.x, 0f, z - JunctionOrigin.z);
             for (int i = 0; i < BranchAngles.Length; i++)
             {
                 Vector3 local = Quaternion.Euler(0f, -BranchAngles[i], 0f) * fromJ;
-                float lenFade = SmoothRange(-3.5f, 0.5f, local.z) * (1f - SmoothRange(26f, 33f, local.z));
+                float lenFade = SmoothRange(-4.0f, 0.5f, local.z) * (1f - SmoothRange(41f, 49f, local.z));
                 if (lenFade > 0.001f)
                 {
-                    float wobble = Mathf.Sin(local.z * 0.14f + i * 2.1f) * 0.55f;
+                    float wobble = Mathf.Sin(local.z * 0.10f + i * 2.1f) * 1.15f;
                     float dist = Mathf.Abs(local.x - wobble);
-                    float eNoise = (Mathf.PerlinNoise(local.x * 0.3f + i * 7f, local.z * 0.3f + 4f) - 0.5f) * 0.6f;
-                    float bm = (1f - SmoothRange(1.6f, 4.0f + eNoise, dist)) * lenFade;
+                    float eNoise = (Mathf.PerlinNoise(local.x * 0.28f + i * 7f, local.z * 0.28f + 4f) - 0.5f) * 0.7f;
+                    float bm = (1f - SmoothRange(1.75f, 4.3f + eNoise, dist)) * lenFade;
                     if (bm > mask) mask = bm;
                 }
             }
@@ -81,25 +81,27 @@ namespace SilentDecay.Forest
 
         /// <summary>
         /// Altura exacta Y del terreno 3D esculpido en cualquier coordenada (x, z).
-        /// Colinas suaves y 100% transitables (pendiente siempre < 22°, imposible quedar atrapado en hoyos).
+        /// Colinas suaves dentro del área jugable y laderas arboladas altas rodeando el valle exterior.
         /// </summary>
         public static float SampleTerrainHeight(float x, float z)
         {
             float trail = SampleTrailMask(x, z);
 
             // Relieve natural suave de colinas fuera de los senderos (sin barrancos ni cortes)
-            float macroHill = Mathf.PerlinNoise(x * 0.032f + 13.7f, z * 0.032f + 29.1f) * 1.45f;
-            float midBump   = Mathf.PerlinNoise(x * 0.075f + 41.2f, z * 0.075f + 7.8f)  * 0.42f;
-            float microSoil = (Mathf.PerlinNoise(x * 0.28f  + 3.1f,  z * 0.28f  + 19.4f) - 0.5f) * 0.08f;
+            float macroHill = Mathf.PerlinNoise(x * 0.028f + 13.7f, z * 0.028f + 29.1f) * 1.65f;
+            float midBump   = Mathf.PerlinNoise(x * 0.070f + 41.2f, z * 0.070f + 7.8f)  * 0.45f;
+            float microSoil = (Mathf.PerlinNoise(x * 0.26f  + 3.1f,  z * 0.26f  + 19.4f) - 0.5f) * 0.08f;
 
-            // Elevación suave exterior tipo valle (solo lejos de la zona jugable)
-            float radial = Vector2.Distance(new Vector2(x, z), new Vector2(0f, 12f));
-            float valleyRim = SmoothRange(24f, 46f, radial) * 1.85f;
+            // Elevación natural de colinas/laderas arboladas fuera del perímetro jugable (elimina el horizonte plano)
+            float radial = Vector2.Distance(new Vector2(x, z), new Vector2(0f, 16f));
+            float rimMask = SmoothRange(42f, 72f, radial);
+            float ridgeNoise = Mathf.PerlinNoise(x * 0.06f + 5.3f, z * 0.06f + 19.7f) * 3.8f;
+            float valleyRim = rimMask * (8.0f + ridgeNoise);
 
             float offTrailHeight = macroHill * 0.65f + midBump + microSoil + valleyRim;
 
             // En el camino: suavemente ondulado y siempre caminable sin escalones
-            float trailBase = Mathf.Sin(z * 0.055f) * 0.12f + microSoil * 0.3f;
+            float trailBase = Mathf.Sin(z * 0.045f) * 0.14f + microSoil * 0.3f;
             float rutDip = (trail > 0.55f) ? -0.05f * Mathf.Sin(Mathf.Clamp01((trail - 0.55f) / 0.45f) * Mathf.PI) : 0f;
 
             return Mathf.Lerp(offTrailHeight, trailBase + rutDip, SmoothRange(0f, 1f, trail));
@@ -117,9 +119,9 @@ namespace SilentDecay.Forest
 
         // ─── 1. TERRENO 3D ESCULPIDO + TEXTURA PBR + NORMAL MAP ───────────────
 
-        public static GameObject BuildSculptedTerrain(Transform parent)
+        public static Mesh GenerateTerrainMesh()
         {
-            int res = 112;
+            int res = 140;
             float half = TerrainSize * 0.5f;
             float minX = -half;
             float minZ = TerrainCenterZ - half;
@@ -166,6 +168,16 @@ namespace SilentDecay.Forest
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public static GameObject BuildSculptedTerrain(Transform parent, Mesh existingMesh = null, Material existingMat = null)
+        {
+            float half = TerrainSize * 0.5f;
+            float minX = -half;
+            float minZ = TerrainCenterZ - half;
+
+            Mesh mesh = existingMesh != null ? existingMesh : GenerateTerrainMesh();
 
             GameObject terrainObj = new GameObject("Forest_SculptedTerrain");
             terrainObj.transform.SetParent(parent, false);
@@ -175,7 +187,7 @@ namespace SilentDecay.Forest
             mf.sharedMesh = mesh;
 
             MeshRenderer mr = terrainObj.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = CreateTerrainPBRMaterial(minX, minZ);
+            mr.sharedMaterial = existingMat != null ? existingMat : CreateTerrainPBRMaterial(minX, minZ);
 
             MeshCollider mc = terrainObj.AddComponent<MeshCollider>();
             mc.sharedMesh = mesh;
@@ -191,10 +203,93 @@ namespace SilentDecay.Forest
             return terrainObj;
         }
 
+        public static void GenerateTerrainTextures(out Texture2D albedo, out Texture2D normalMap)
+        {
+            float half = TerrainSize * 0.5f;
+            GenerateTerrainTexturesInternal(-half, TerrainCenterZ - half, out albedo, out normalMap);
+        }
+
+        public static void GenerateSoilDetailTextures(out Texture2D detailAlbedo, out Texture2D detailNormal)
+        {
+            int size = 256;
+            detailAlbedo = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            detailAlbedo.wrapMode = TextureWrapMode.Repeat;
+            detailAlbedo.filterMode = FilterMode.Bilinear;
+
+            float[] h = new float[size * size];
+            Color[] pix = new Color[size * size];
+
+            // Textura tileable (sin costuras) de barro húmedo, gravilla fina y agujas de pino para micro-detalle a los pies
+            for (int y = 0; y < size; y++)
+            {
+                float ty = y / (float)size;
+                for (int x = 0; x < size; x++)
+                {
+                    float tx = x / (float)size;
+                    // Ruido periódico sin costuras usando ángulos en toroide (cos/sin)
+                    float ax = tx * Mathf.PI * 2f;
+                    float ay = ty * Mathf.PI * 2f;
+                    float n1 = Mathf.PerlinNoise(Mathf.Cos(ax) * 2.2f + 10f, Mathf.Sin(ax) * 2.2f + Mathf.Cos(ay) * 2.2f + 10f);
+                    float n2 = Mathf.PerlinNoise(Mathf.Sin(ax * 2f) * 3.5f + 27f, Mathf.Cos(ay * 2f) * 3.5f + 14f);
+                    float grit = Mathf.PerlinNoise(Mathf.Cos(ax * 4f) * 5.0f + 51f, Mathf.Sin(ay * 4f) * 5.0f + 33f);
+                    float twigs = Mathf.PerlinNoise(Mathf.Cos(ax * 3f + ay * 2f) * 4.2f + 71f, Mathf.Sin(ay * 5f) * 4.2f + 19f);
+
+                    float val = n1 * 0.42f + n2 * 0.30f + grit * 0.18f + twigs * 0.10f;
+                    // En URP _DETAIL_MULX2: 0.5 = neutro, <0.5 oscurece grietas, >0.5 resalta piedritas y agujas húmedas
+                    float detailGray = Mathf.Lerp(0.30f, 0.72f, val);
+                    if (grit > 0.72f) detailGray = Mathf.Min(0.86f, detailGray + 0.14f);
+
+                    int idx = y * size + x;
+                    pix[idx] = new Color(detailGray, detailGray * 0.98f, detailGray * 0.93f, 1f);
+                    h[idx] = val + (grit > 0.72f ? 0.25f : 0f);
+                }
+            }
+
+            detailAlbedo.SetPixels(pix);
+            detailAlbedo.Apply(true);
+            detailNormal = BuildNormalMapFromHeight(h, size, strength: 4.8f);
+            detailNormal.wrapMode = TextureWrapMode.Repeat;
+        }
+
         private static Material CreateTerrainPBRMaterial(float minX, float minZ)
         {
+            GenerateTerrainTexturesInternal(minX, minZ, out Texture2D albedo, out Texture2D normalMap);
+            GenerateSoilDetailTextures(out Texture2D detailAlbedo, out Texture2D detailNormal);
+
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = new Material(urpLit);
+            mat.color = Color.white;
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedo);
+            else mat.mainTexture = albedo;
+
+            if (mat.HasProperty("_BumpMap"))
+            {
+                mat.EnableKeyword("_NORMALMAP");
+                mat.SetTexture("_BumpMap", normalMap);
+                if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", 1.25f);
+            }
+            if (mat.HasProperty("_DetailAlbedoMap"))
+            {
+                mat.EnableKeyword("_DETAIL_MULX2");
+                mat.SetTexture("_DetailAlbedoMap", detailAlbedo);
+                mat.SetTextureScale("_DetailAlbedoMap", new Vector2(44f, 44f));
+            }
+            if (mat.HasProperty("_DetailNormalMap"))
+            {
+                mat.SetTexture("_DetailNormalMap", detailNormal);
+                mat.SetTextureScale("_DetailNormalMap", new Vector2(44f, 44f));
+                if (mat.HasProperty("_DetailNormalMapScale")) mat.SetFloat("_DetailNormalMapScale", 1.35f);
+            }
+            // Brillo húmedo realista por la lluvia nocturna (refleja linterna y relámpagos)
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.44f);
+
+            return mat;
+        }
+
+        private static void GenerateTerrainTexturesInternal(float minX, float minZ, out Texture2D albedo, out Texture2D normalMap)
+        {
             int texRes = 512;
-            Texture2D albedo = new Texture2D(texRes, texRes, TextureFormat.RGBA32, true);
+            albedo = new Texture2D(texRes, texRes, TextureFormat.RGBA32, true);
             albedo.wrapMode = TextureWrapMode.Clamp;
             albedo.filterMode = FilterMode.Bilinear;
 
@@ -255,23 +350,7 @@ namespace SilentDecay.Forest
             albedo.Apply(true);
 
             // Generar Normal Map en espacio tangente para que la linterna saque relieve real al barro y tierra
-            Texture2D normalMap = BuildNormalMapFromHeight(microHeight, texRes, strength: 3.4f);
-
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material mat = new Material(urpLit);
-            mat.color = Color.white;
-            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", albedo);
-            else mat.mainTexture = albedo;
-
-            if (mat.HasProperty("_BumpMap"))
-            {
-                mat.EnableKeyword("_NORMALMAP");
-                mat.SetTexture("_BumpMap", normalMap);
-                if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", 1.15f);
-            }
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.22f);
-
-            return mat;
+            normalMap = BuildNormalMapFromHeight(microHeight, texRes, strength: 3.4f);
         }
 
         private static Texture2D BuildNormalMapFromHeight(float[] heights, int size, float strength)
@@ -303,25 +382,8 @@ namespace SilentDecay.Forest
 
         // ─── 2. PASTO Y HELECHOS 3D REALES COMBINADOS (1 DRAW CALL) ───────────
 
-        public static GameObject BuildBatchedForestGrass(Transform parent)
+        public static Mesh GenerateGrassMesh()
         {
-            Texture2D grassTex = GenerateGrassTuftTexture(128);
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material grassMat = new Material(urpLit);
-            grassMat.color = new Color(0.75f, 0.82f, 0.68f, 1f);
-            if (grassMat.HasProperty("_BaseMap")) grassMat.SetTexture("_BaseMap", grassTex);
-            else grassMat.mainTexture = grassTex;
-
-            // Recorte Alpha + Doble cara para pasto 3D nítido y rápido en URP móvil
-            if (grassMat.HasProperty("_AlphaClip"))
-            {
-                grassMat.SetFloat("_AlphaClip", 1f);
-                grassMat.EnableKeyword("_ALPHATEST_ON");
-            }
-            if (grassMat.HasProperty("_Cutoff")) grassMat.SetFloat("_Cutoff", 0.35f);
-            if (grassMat.HasProperty("_Cull")) grassMat.SetFloat("_Cull", 0f);
-            if (grassMat.HasProperty("_Smoothness")) grassMat.SetFloat("_Smoothness", 0.08f);
-
             List<Vector3> verts = new List<Vector3>(12000);
             List<Vector2> uvs   = new List<Vector2>(12000);
             List<Vector3> norms = new List<Vector3>(12000);
@@ -330,17 +392,15 @@ namespace SilentDecay.Forest
             System.Random rng = new System.Random(2026);
             int placed = 0;
 
-            // Colocar 680 matas de pasto/helecho densas en los bordes del camino y colinas
-            for (int attempt = 0; attempt < 2600 && placed < 680; attempt++)
+            // Colocar 1,100 matas de pasto/helecho densas en los bordes del camino expandido y colinas (1 solo Draw Call)
+            for (int attempt = 0; attempt < 4600 && placed < 1100; attempt++)
             {
-                float wx = (float)(rng.NextDouble() * 68.0 - 34.0);
-                float wz = (float)(rng.NextDouble() * 62.0 - 15.0);
+                float wx = (float)(rng.NextDouble() * 94.0 - 47.0);
+                float wz = (float)(rng.NextDouble() * 88.0 - 29.0);
                 float trail = SampleTrailMask(wx, wz);
 
-                // Evitar crecer en medio del barro pisado, pero abrazar densamente los bordes del camino
                 if (trail > 0.62f) continue;
 
-                // Más denso cerca de los bordes del camino para enmarcarlo naturalmente
                 bool isRoadEdge = trail > 0.06f && trail <= 0.62f;
                 if (!isRoadEdge && rng.NextDouble() > 0.42) continue;
 
@@ -349,7 +409,6 @@ namespace SilentDecay.Forest
                 float height = isRoadEdge ? Mathf.Lerp(0.42f, 0.88f, (float)rng.NextDouble()) : Mathf.Lerp(0.55f, 1.18f, (float)rng.NextDouble());
                 float yaw    = (float)(rng.NextDouble() * 180.0);
 
-                // 3 planos cruzados en estrella (0°, 60°, 120°) para volumen 3D desde cualquier ángulo
                 Vector3 center = new Vector3(wx, wy, wz);
                 Vector3 upNormal = Vector3.Lerp(Vector3.up, SampleTerrainNormal(wx, wz), 0.5f).normalized;
 
@@ -391,6 +450,32 @@ namespace SilentDecay.Forest
             grassMesh.SetNormals(norms);
             grassMesh.SetTriangles(tris, 0);
             grassMesh.RecalculateBounds();
+            return grassMesh;
+        }
+
+        public static GameObject BuildBatchedForestGrass(Transform parent, Mesh existingMesh = null, Material existingMat = null)
+        {
+            Material grassMat = existingMat;
+            if (grassMat == null)
+            {
+                Texture2D grassTex = GenerateGrassTuftTexture(128);
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                grassMat = new Material(urpLit);
+                grassMat.color = new Color(0.75f, 0.82f, 0.68f, 1f);
+                if (grassMat.HasProperty("_BaseMap")) grassMat.SetTexture("_BaseMap", grassTex);
+                else grassMat.mainTexture = grassTex;
+
+                if (grassMat.HasProperty("_AlphaClip"))
+                {
+                    grassMat.SetFloat("_AlphaClip", 1f);
+                    grassMat.EnableKeyword("_ALPHATEST_ON");
+                }
+                if (grassMat.HasProperty("_Cutoff")) grassMat.SetFloat("_Cutoff", 0.35f);
+                if (grassMat.HasProperty("_Cull")) grassMat.SetFloat("_Cull", 0f);
+                if (grassMat.HasProperty("_Smoothness")) grassMat.SetFloat("_Smoothness", 0.08f);
+            }
+
+            Mesh grassMesh = existingMesh != null ? existingMesh : GenerateGrassMesh();
 
             GameObject grassObj = new GameObject("Forest_GrassAndFerns_Batched");
             grassObj.transform.SetParent(parent, false);
@@ -404,7 +489,7 @@ namespace SilentDecay.Forest
             return grassObj;
         }
 
-        private static Texture2D GenerateGrassTuftTexture(int size)
+        public static Texture2D GenerateGrassTuftTexture(int size)
         {
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
             tex.wrapMode = TextureWrapMode.Clamp;
@@ -447,43 +532,74 @@ namespace SilentDecay.Forest
 
         // ─── 3. PUESTO DEL GUARDABOSQUES + CERCAS FORESTALES + PORTÓN ────────
 
-        public static Transform BuildRangerOutpost(Transform parent, Material woodMat, Material metalMat, out Vector3 tableNotePos, GameObject lanternPropPrefab = null)
+        public static Transform BuildRangerOutpost(Transform parent, Material woodMat, Material metalMat, out Vector3 tableNotePos, GameObject lanternPropPrefab = null, GameObject outpostPropPrefab = null)
         {
-            // Colocado a la izquierda justo adelante del jugador para ser visible desde el primer segundo
-            Vector3 outpostPos = new Vector3(-3.9f, SampleTerrainHeight(-3.9f, -1.5f), -1.5f);
+            // Colocado a la izquierda justo adelante del inicio del camino forestal largo
+            Vector3 outpostPos = new Vector3(-5.2f, SampleTerrainHeight(-5.2f, -14.5f), -14.5f);
             GameObject outpost = new GameObject("Forest_RangerOutpost");
             outpost.transform.SetParent(parent, false);
             outpost.transform.position = outpostPos;
-            outpost.transform.rotation = Quaternion.Euler(0f, 34f, 0f);
+            outpost.transform.rotation = Quaternion.Euler(0f, 36f, 0f);
 
-            // 4 postes de madera del refugio
-            CreateSolidBox(outpost.transform, "Post_FL", new Vector3(-1.35f, 1.35f,  1.05f), new Vector3(0.18f, 2.7f, 0.18f), Quaternion.identity, woodMat);
-            CreateSolidBox(outpost.transform, "Post_FR", new Vector3( 1.35f, 1.35f,  1.05f), new Vector3(0.18f, 2.7f, 0.18f), Quaternion.identity, woodMat);
-            CreateSolidBox(outpost.transform, "Post_BL", new Vector3(-1.35f, 1.20f, -1.05f), new Vector3(0.18f, 2.4f, 0.18f), Quaternion.identity, woodMat);
-            CreateSolidBox(outpost.transform, "Post_BR", new Vector3( 1.35f, 1.20f, -1.05f), new Vector3(0.18f, 2.4f, 0.18f), Quaternion.identity, woodMat);
+            Vector3 lanternLocalPos;
+            Vector3 noteLocalPos;
 
-            // Techo inclinado de tablas de madera desgastada
-            CreateSolidBox(outpost.transform, "RoofSlab", new Vector3(0f, 2.62f, 0f), new Vector3(3.3f, 0.14f, 2.7f), Quaternion.Euler(8f, 0f, 0f), woodMat);
-            // Panel trasero semi-roto
-            CreateSolidBox(outpost.transform, "BackWallA", new Vector3(-0.4f, 1.15f, -1.05f), new Vector3(1.8f, 0.28f, 0.08f), Quaternion.Euler(0f, 0f, 2f), woodMat);
-            CreateSolidBox(outpost.transform, "BackWallB", new Vector3( 0.2f, 1.60f, -1.05f), new Vector3(2.2f, 0.26f, 0.08f), Quaternion.Euler(0f, 0f, -1.5f), woodMat);
+            if (outpostPropPrefab != null)
+            {
+                // Usar el modelo 3D real del Refugio del Guardabosques (3.3m de alto)
+                GameObject realOutpost = Object.Instantiate(outpostPropPrefab, outpost.transform);
+                realOutpost.name = "Outpost_RealModel";
+                realOutpost.transform.localPosition = Vector3.zero;
+                realOutpost.transform.localRotation = Quaternion.identity;
+                realOutpost.transform.localScale = Vector3.one;
+                foreach (Collider c in realOutpost.GetComponentsInChildren<Collider>(true)) DestroySafe(c);
 
-            // Mesa de madera del guardabosques donde descansa el diario de campo y el farol cálido
-            CreateSolidBox(outpost.transform, "TableTop",  new Vector3(0.15f, 0.88f, 0.15f), new Vector3(1.75f, 0.10f, 0.85f), Quaternion.identity, woodMat);
-            CreateSolidBox(outpost.transform, "TableLeg1", new Vector3(-0.62f, 0.44f, 0.48f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
-            CreateSolidBox(outpost.transform, "TableLeg2", new Vector3( 0.92f, 0.44f, 0.48f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
-            CreateSolidBox(outpost.transform, "TableLeg3", new Vector3(-0.62f, 0.44f,-0.18f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
-            CreateSolidBox(outpost.transform, "TableLeg4", new Vector3( 0.92f, 0.44f,-0.18f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
+                // Colisionador ajustado a la banca/mesa real del Outpost (X: +0.25..+1.15, Z: -1.6..+1.6, Y top: 1.004)
+                BoxCollider deskCol = outpost.AddComponent<BoxCollider>();
+                deskCol.center = new Vector3(0.68f, 0.50f, 0f);
+                deskCol.size = new Vector3(0.95f, 1.00f, 3.2f);
+
+                // Pared trasera sólida del refugio (impide tomar la nota a través de las tablas por detrás)
+                GameObject backWall = new GameObject("OutpostBackWall");
+                backWall.transform.SetParent(outpost.transform, false);
+                BoxCollider wallCol = backWall.AddComponent<BoxCollider>();
+                wallCol.center = new Vector3(1.18f, 1.35f, 0f);
+                wallCol.size = new Vector3(0.24f, 2.70f, 3.4f);
+
+                lanternLocalPos = new Vector3(0.62f, 1.005f,  0.55f);
+                noteLocalPos    = new Vector3(0.60f, 1.015f, -0.25f);
+            }
+            else
+            {
+                // Respaldo modular de madera si aún no se asignó el prefab real del refugio
+                CreateSolidBox(outpost.transform, "Post_FL", new Vector3(-1.35f, 1.35f,  1.05f), new Vector3(0.18f, 2.7f, 0.18f), Quaternion.identity, woodMat);
+                CreateSolidBox(outpost.transform, "Post_FR", new Vector3( 1.35f, 1.35f,  1.05f), new Vector3(0.18f, 2.7f, 0.18f), Quaternion.identity, woodMat);
+                CreateSolidBox(outpost.transform, "Post_BL", new Vector3(-1.35f, 1.20f, -1.05f), new Vector3(0.18f, 2.4f, 0.18f), Quaternion.identity, woodMat);
+                CreateSolidBox(outpost.transform, "Post_BR", new Vector3( 1.35f, 1.20f, -1.05f), new Vector3(0.18f, 2.4f, 0.18f), Quaternion.identity, woodMat);
+
+                CreateSolidBox(outpost.transform, "RoofSlab", new Vector3(0f, 2.62f, 0f), new Vector3(3.3f, 0.14f, 2.7f), Quaternion.Euler(8f, 0f, 0f), woodMat);
+                CreateSolidBox(outpost.transform, "BackWallA", new Vector3(-0.4f, 1.15f, -1.05f), new Vector3(1.8f, 0.28f, 0.08f), Quaternion.Euler(0f, 0f, 2f), woodMat);
+                CreateSolidBox(outpost.transform, "BackWallB", new Vector3( 0.2f, 1.60f, -1.05f), new Vector3(2.2f, 0.26f, 0.08f), Quaternion.Euler(0f, 0f, -1.5f), woodMat);
+
+                CreateSolidBox(outpost.transform, "TableTop",  new Vector3(0.15f, 0.88f, 0.15f), new Vector3(1.75f, 0.10f, 0.85f), Quaternion.identity, woodMat);
+                CreateSolidBox(outpost.transform, "TableLeg1", new Vector3(-0.62f, 0.44f, 0.48f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
+                CreateSolidBox(outpost.transform, "TableLeg2", new Vector3( 0.92f, 0.44f, 0.48f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
+                CreateSolidBox(outpost.transform, "TableLeg3", new Vector3(-0.62f, 0.44f,-0.18f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
+                CreateSolidBox(outpost.transform, "TableLeg4", new Vector3( 0.92f, 0.44f,-0.18f), new Vector3(0.10f, 0.88f, 0.10f), Quaternion.identity, woodMat);
+
+                lanternLocalPos = new Vector3(-0.40f, 0.93f, 0.18f);
+                noteLocalPos    = new Vector3( 0.28f, 0.945f, 0.16f);
+            }
 
             // Farol cálido encendido sobre la mesa (usa el modelo 3D real si está asignado, o respaldo)
             if (lanternPropPrefab != null)
             {
                 GameObject realLantern = Object.Instantiate(lanternPropPrefab, outpost.transform);
                 realLantern.name = "Outpost_RealLantern";
-                realLantern.transform.localPosition = new Vector3(-0.40f, 0.93f, 0.18f);
+                realLantern.transform.localPosition = lanternLocalPos;
                 realLantern.transform.localRotation = Quaternion.Euler(0f, -25f, 0f);
                 realLantern.transform.localScale = Vector3.one * 0.95f;
-                foreach (Collider c in realLantern.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
+                foreach (Collider c in realLantern.GetComponentsInChildren<Collider>(true)) DestroySafe(c);
             }
             else
             {
@@ -496,14 +612,14 @@ namespace SilentDecay.Forest
                     warmGlass.SetColor("_EmissionColor", new Color(1.0f, 0.65f, 0.22f) * 2.2f);
                 }
 
-                CreateNoCol(outpost.transform, PrimitiveType.Cylinder, "LanternBase",  new Vector3(-0.40f, 0.98f, 0.18f), new Vector3(0.18f, 0.04f, 0.18f), Quaternion.identity, metalMat);
-                CreateNoCol(outpost.transform, PrimitiveType.Cylinder, "LanternGlass", new Vector3(-0.40f, 1.12f, 0.18f), new Vector3(0.13f, 0.12f, 0.13f), Quaternion.identity, warmGlass);
-                CreateNoCol(outpost.transform, PrimitiveType.Cylinder, "LanternCap",   new Vector3(-0.40f, 1.25f, 0.18f), new Vector3(0.19f, 0.04f, 0.19f), Quaternion.identity, metalMat);
+                CreateNoCol(outpost.transform, PrimitiveType.Cylinder, "LanternBase",  lanternLocalPos + new Vector3(0f, 0.05f, 0f), new Vector3(0.18f, 0.04f, 0.18f), Quaternion.identity, metalMat);
+                CreateNoCol(outpost.transform, PrimitiveType.Cylinder, "LanternGlass", lanternLocalPos + new Vector3(0f, 0.19f, 0f), new Vector3(0.13f, 0.12f, 0.13f), Quaternion.identity, warmGlass);
+                CreateNoCol(outpost.transform, PrimitiveType.Cylinder, "LanternCap",   lanternLocalPos + new Vector3(0f, 0.32f, 0f), new Vector3(0.19f, 0.04f, 0.19f), Quaternion.identity, metalMat);
             }
 
             GameObject lampLightObj = new GameObject("Outpost_WarmLanternLight");
             lampLightObj.transform.SetParent(outpost.transform, false);
-            lampLightObj.transform.localPosition = new Vector3(-0.40f, 1.16f, 0.18f);
+            lampLightObj.transform.localPosition = lanternLocalPos + new Vector3(0f, 0.23f, 0f);
             Light l = lampLightObj.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = new Color(1.0f, 0.68f, 0.34f);
@@ -512,7 +628,7 @@ namespace SilentDecay.Forest
             l.shadows = LightShadows.None;
             lampLightObj.AddComponent<GentleLanternFlicker>();
 
-            tableNotePos = outpost.transform.TransformPoint(new Vector3(0.28f, 0.945f, 0.16f));
+            tableNotePos = outpost.transform.TransformPoint(noteLocalPos);
             return outpost.transform;
         }
 
@@ -521,13 +637,13 @@ namespace SilentDecay.Forest
             GameObject fenceRoot = new GameObject("Forest_RusticFences");
             fenceRoot.transform.SetParent(parent, false);
 
-            // Tramos de cerca rústica de madera desgastada a los lados del camino de entrada
-            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3(3.1f, 0f, -8.5f), new Vector3(3.3f, 0f, 4.5f), posts: 5, brokenIndex: 3);
-            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3(-3.3f, 0f, -0.5f), new Vector3(-3.6f, 0f, 6.2f), posts: 3, brokenIndex: 1);
+            // Tramos de cerca rústica de madera desgastada a lo largo del camino de entrada expandido
+            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3(4.2f, 0f, -21f), new Vector3(4.8f, 0f, -5.5f), posts: 6, brokenIndex: 3);
+            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3(-3.8f, 0f, -8.0f), new Vector3(-2.6f, 0f, 7.5f), posts: 6, brokenIndex: 2);
 
-            // Pequeños tramos de cerca guiando el inicio de los 3 senderos
-            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3(-5.8f, 0f, 12.2f), new Vector3(-9.5f, 0f, 15.8f), posts: 3, brokenIndex: -1);
-            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3( 5.8f, 0f, 12.2f), new Vector3( 9.5f, 0f, 15.8f), posts: 3, brokenIndex: 1);
+            // Pequeños tramos de cerca guiando el inicio de los 3 senderos en el cruce (z=16)
+            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3(-6.8f, 0f, 17.5f), new Vector3(-11.5f, 0f, 22.0f), posts: 3, brokenIndex: -1);
+            BuildFenceSegment(fenceRoot.transform, woodMat, new Vector3( 6.8f, 0f, 17.5f), new Vector3( 11.5f, 0f, 22.0f), posts: 3, brokenIndex: 1);
         }
 
         private static void BuildFenceSegment(Transform parent, Material woodMat, Vector3 startXZ, Vector3 endXZ, int posts, int brokenIndex)
@@ -566,7 +682,7 @@ namespace SilentDecay.Forest
 
         public static GameObject BuildExitCheckpointGate(Transform parent, Material woodMat, Material metalMat, Material glowMat)
         {
-            Vector3 pos = new Vector3(0f, SampleTerrainHeight(0f, 31f), 31f);
+            Vector3 pos = new Vector3(0f, SampleTerrainHeight(0f, 52f), 52f);
             GameObject gate = new GameObject("Forest_ExitCheckpointGate");
             gate.transform.SetParent(parent, false);
             gate.transform.position = pos;
@@ -600,42 +716,57 @@ namespace SilentDecay.Forest
 
         // ─── 4. NIEBLA BAJA VOLUMÉTRICA + MOTAS SUAVES (SIN CUADROS BLANCOS) ─
 
-        public static void BuildAtmosphericMist(Transform parent)
+        public static void BuildAtmosphericMist(Transform parent, Material existingMistMat = null, Material existingDustMat = null)
         {
-            Texture2D softCircle = GenerateSoftRadialTexture(64);
-            Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
-            if (pShader == null) return;
+            Material mistMat = existingMistMat;
+            Material dustMat = existingDustMat;
+
+            if (mistMat == null || dustMat == null)
+            {
+                Texture2D softCircle = GenerateSoftRadialTexture(64);
+                Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+                if (pShader == null) return;
+
+                if (mistMat == null)
+                {
+                    mistMat = new Material(pShader);
+                    if (mistMat.HasProperty("_BaseMap")) mistMat.SetTexture("_BaseMap", softCircle);
+                    else mistMat.mainTexture = softCircle;
+                    if (mistMat.HasProperty("_Surface")) mistMat.SetFloat("_Surface", 1f);
+                    if (mistMat.HasProperty("_Blend"))   mistMat.SetFloat("_Blend", 0f);
+                    mistMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    mistMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    mistMat.SetInt("_ZWrite", 0);
+                    mistMat.renderQueue = 3000;
+                    mistMat.color = new Color(0.55f, 0.64f, 0.62f, 0.075f);
+                }
+
+                if (dustMat == null)
+                {
+                    dustMat = new Material(mistMat);
+                    dustMat.color = new Color(0.85f, 0.90f, 0.80f, 0.35f);
+                }
+            }
 
             // A) Niebla baja deslizándose suavemente sobre el suelo del bosque
-            Material mistMat = new Material(pShader);
-            if (mistMat.HasProperty("_BaseMap")) mistMat.SetTexture("_BaseMap", softCircle);
-            else mistMat.mainTexture = softCircle;
-            if (mistMat.HasProperty("_Surface")) mistMat.SetFloat("_Surface", 1f); // Transparent
-            if (mistMat.HasProperty("_Blend"))   mistMat.SetFloat("_Blend", 0f);   // Alpha
-            mistMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            mistMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            mistMat.SetInt("_ZWrite", 0);
-            mistMat.renderQueue = 3000;
-            mistMat.color = new Color(0.55f, 0.64f, 0.62f, 0.075f);
-
             GameObject mistObj = new GameObject("Forest_GroundMistWisps");
             mistObj.transform.SetParent(parent, false);
-            mistObj.transform.position = new Vector3(0f, 1.1f, 11f);
+            mistObj.transform.position = new Vector3(0f, 1.2f, 16f);
             ParticleSystem mistPs = mistObj.AddComponent<ParticleSystem>();
             var mm = mistPs.main;
             mm.loop = true;
             mm.startLifetime = new ParticleSystem.MinMaxCurve(9f, 15f);
             mm.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
-            mm.startSize = new ParticleSystem.MinMaxCurve(3.5f, 6.8f);
-            mm.maxParticles = 42;
+            mm.startSize = new ParticleSystem.MinMaxCurve(4.2f, 8.2f);
+            mm.maxParticles = 60;
             mm.startColor = new Color(0.60f, 0.70f, 0.68f, 0.14f);
             mm.simulationSpace = ParticleSystemSimulationSpace.World;
 
             var me = mistPs.emission;
-            me.rateOverTime = 3.2f;
+            me.rateOverTime = 4.5f;
             var ms = mistPs.shape;
             ms.shapeType = ParticleSystemShapeType.Box;
-            ms.scale = new Vector3(34f, 1.4f, 42f);
+            ms.scale = new Vector3(64f, 1.6f, 76f);
 
             var mCol = mistPs.colorOverLifetime;
             mCol.enabled = true;
@@ -648,9 +779,6 @@ namespace SilentDecay.Forest
             mistObj.GetComponent<ParticleSystemRenderer>().sharedMaterial = mistMat;
 
             // B) Motas redondas muy tenues flotando en la noche (cero píxeles cuadrados)
-            Material dustMat = new Material(mistMat);
-            dustMat.color = new Color(0.85f, 0.90f, 0.80f, 0.35f);
-
             GameObject dustObj = new GameObject("Forest_SoftNightDust");
             dustObj.transform.SetParent(parent, false);
             dustObj.transform.position = new Vector3(0f, 2.0f, 10f);
@@ -674,7 +802,7 @@ namespace SilentDecay.Forest
             dustObj.GetComponent<ParticleSystemRenderer>().sharedMaterial = dustMat;
         }
 
-        private static Texture2D GenerateSoftRadialTexture(int size)
+        public static Texture2D GenerateSoftRadialTexture(int size)
         {
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Clamp;
@@ -717,8 +845,15 @@ namespace SilentDecay.Forest
             go.transform.localScale = scale;
             go.transform.localRotation = rot;
             Collider c = go.GetComponent<Collider>();
-            if (c != null) Object.Destroy(c);
+            if (c != null) DestroySafe(c);
             go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+
+        private static void DestroySafe(Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying) Object.Destroy(obj);
+            else Object.DestroyImmediate(obj);
         }
 
         /// <summary>
